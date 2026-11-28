@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.11
+
+### Patch Changes
+
+- 7cca134: Release workflow only: accept npm 12 single-value output when waiting for the published version. No runtime change.
+
 ## 0.3.10
 
 ### Patch Changes
