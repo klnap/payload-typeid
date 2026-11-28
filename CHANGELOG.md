@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.7
+
+### Patch Changes
+
+- 6a1fa1d: Release workflow only: wait for npm to serve provenance attestations before verifying a release. No runtime change.
+
 ## 0.3.6
 
 ### Patch Changes
