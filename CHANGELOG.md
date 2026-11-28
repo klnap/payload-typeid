@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.10
+
+### Patch Changes
+
+- 03dc4c2: Release workflow only: enforce a ten-minute registry deadline and verify GitHub Release immutability. Document the identifier format directly in the README and remove a reference to an external specification. No runtime change.
+
 ## 0.3.9
 
 ### Patch Changes
