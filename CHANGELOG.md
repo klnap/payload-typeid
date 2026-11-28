@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.8
+
+### Patch Changes
+
+- 6a0c1f3: Release workflow only: allow up to ten minutes for npm to serve provenance attestations before verifying a release. No runtime change.
+
 ## 0.3.7
 
 ### Patch Changes
