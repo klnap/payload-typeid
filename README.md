@@ -264,6 +264,19 @@ toUUID(id) === uuid; // true
 | Node.js       | `>=22.14.0`. Payload's own engine requirements also apply.                                                                                                                                              |
 | Module format | ESM only.                                                                                                                                                                                               |
 
+## Identifier format
+
+An ID is `<prefix>_<suffix>`:
+
+- **Prefix:** empty, or 1 to 63 lowercase ASCII letters and underscores, starting and ending with a letter.
+- **Suffix:** 26 characters. They encode a 128-bit UUIDv7 in lowercase Base32 with the Crockford alphabet
+  (`0-9` and `a-z` without `i`, `l`, `o`, `u`), most significant character first.
+- **UUIDv7:** 48 bits of Unix time in milliseconds, then version and variant bits and random bits, as RFC 9562
+  defines. The ID therefore sorts roughly by creation time. Decoding returns the original UUID.
+
+The test suite includes the TypeID specification's valid and invalid test vectors. Parsing accepts the valid
+vectors and rejects the invalid ones.
+
 ## Security
 
 TypeIDs identify documents. They do not authenticate users or authorize access. Use Payload's access control and your application's authorization for every operation. The UUIDv7 part includes a timestamp, and the prefix reveals the record type, so do not treat IDs as secrets.
@@ -272,7 +285,6 @@ TypeIDs identify documents. They do not authenticate users or authorize access. 
 
 - [Payload custom ID fields](https://payloadcms.com/docs/fields/default-fields#custom-id-fields)
 - [RFC 9562, UUIDv7](https://www.rfc-editor.org/rfc/rfc9562.html#section-5.7)
-- [TypeID format specification](https://github.com/jetify-com/typeid/blob/main/spec/README.md), which this package's encoding follows
 
 ## License
 
