@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.9
+
+### Patch Changes
+
+- d3e1943: Release workflow and CI only: install the Bun version from packageManager instead of the latest Bun. No runtime change.
+
 ## 0.3.8
 
 ### Patch Changes
