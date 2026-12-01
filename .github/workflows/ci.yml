@@ -139,20 +139,17 @@ jobs:
           {"compilerOptions":{"target":"ES2022","module":"NodeNext","moduleResolution":"NodeNext","strict":true,"skipLibCheck":true,"noEmit":true,"types":[]},"include":["consumer.mts"]}
           TSCONFIG
             "$GITHUB_WORKSPACE/node_modules/.bin/tsc" --project "$FIXTURE/tsconfig.json"
-            for ID_TYPE in default uuid; do
-              DATABASE="payload_typeid_${VERSION_KEY}_${ID_TYPE}"
-              psql "postgres://postgres@127.0.0.1:5432/postgres" \
-                -v ON_ERROR_STOP=1 \
-                -c "CREATE DATABASE \"$DATABASE\""
-              (
-                cd "$FIXTURE"
-                PAYLOAD_TYPEID_TEST_DATABASE_URL="postgres://postgres@127.0.0.1:5432/$DATABASE" \
-                  PAYLOAD_TYPEID_TEST_ID_TYPE="$ID_TYPE" \
-                  PAYLOAD_DB_PUSH=true \
-                  PAYLOAD_FORCE_DRIZZLE_PUSH=true \
-                  bun test --timeout 30000 ./tests/postgres.integration.ts
-              )
-            done
+            DATABASE="payload_typeid_${VERSION_KEY}_uuid"
+            psql "postgres://postgres@127.0.0.1:5432/postgres" \
+              -v ON_ERROR_STOP=1 \
+              -c "CREATE DATABASE \"$DATABASE\""
+            (
+              cd "$FIXTURE"
+              PAYLOAD_TYPEID_TEST_DATABASE_URL="postgres://postgres@127.0.0.1:5432/$DATABASE" \
+                PAYLOAD_DB_PUSH=true \
+                PAYLOAD_FORCE_DRIZZLE_PUSH=true \
+                bun test --timeout 30000 ./tests/postgres.integration.ts
+            )
           done
 
       - name: Install tarball in an isolated consumer

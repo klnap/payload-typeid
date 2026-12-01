@@ -12,11 +12,7 @@ if (!databaseURL) {
     "PAYLOAD_TYPEID_TEST_DATABASE_URL must point to a disposable PostgreSQL database.",
   );
 }
-const postgresIDType = process.env.PAYLOAD_TYPEID_TEST_ID_TYPE ?? "default";
-if (postgresIDType !== "default" && postgresIDType !== "uuid") {
-  throw new Error('PAYLOAD_TYPEID_TEST_ID_TYPE must be "default" or "uuid".');
-}
-const adapterIDColumnType = postgresIDType === "uuid" ? "uuid" : "integer";
+const adapterIDColumnType = "uuid";
 
 const tempDir = await mkdtemp(join(tmpdir(), "payload-typeid-"));
 const uploadsDir = join(tempDir, "uploads");
@@ -136,7 +132,7 @@ const config = await buildConfig({
   ],
   db: postgresAdapter({
     pool: { connectionString: databaseURL },
-    ...(postgresIDType === "uuid" ? { idType: "uuid" } : {}),
+    idType: "uuid",
   }),
   typescript: { autoGenerate: false },
 });
@@ -158,7 +154,7 @@ test("uses native TypeIDs with Payload and PostgreSQL adapter ID types", async (
   expect(payload.collections.users.customIDType).toBeUndefined();
   expect(payload.collections.media.customIDType).toBeUndefined();
   expect(payload.collections.notes.customIDType).toBe("text");
-  expect(payload.db.defaultIDType).toBe(postgresIDType === "uuid" ? "text" : "number");
+  expect(payload.db.defaultIDType).toBe("text");
   expect(
     payload.collections.articles.config.fields.filter(
       (field) => "name" in field && field.name === "id",

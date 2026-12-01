@@ -36,6 +36,54 @@ test("matches every official valid TypeID vector", () => {
   }
 });
 
+test("parses expected prefixes only when runtime validation confirms them", () => {
+  const article = generateTypeId("article");
+  const parsed = parseTypeId(article);
+  const expectedPrefix = parseTypeId(article, "article");
+
+  expect(parsed.prefix).toBe("article");
+  expect(expectedPrefix).toEqual({ prefix: "article", uuid: parsed.uuid });
+  expect(() => parseTypeId(article, "author")).toThrow(/prefix.*author/i);
+  expect(() => parseTypeId(article, "Invalid Prefix")).toThrow(/Invalid TypeID prefix/);
+  expect(() => parseTypeId(42)).toThrow(/must be a string/i);
+  expect(() => parseTypeId("article_9zzzzzzzzzzzzzzzzzzzzzzzzz")).toThrow(TypeError);
+  expect(() => fromUUID("article", { toString: () => parsed.uuid } as unknown as string)).toThrow(
+    /UUID string/,
+  );
+  expect(() => generateTypeId({ toString: () => "article" } as unknown as string)).toThrow(
+    /Invalid TypeID prefix/,
+  );
+
+  const unknown: unknown = article;
+  expect(isTypeId(unknown)).toBe(true);
+  expect(isTypeId(unknown, "article")).toBe(true);
+  expect(isTypeId(unknown, "author")).toBe(false);
+  expect(isTypeId(42)).toBe(false);
+});
+
+test("public parse and type guard inference does not invent an unvalidated prefix", () => {
+  const article = generateTypeId("article");
+  const parsed = parseTypeId(article);
+  const expectedPrefix = parseTypeId(article, "article");
+
+  const anyPrefix: string = parsed.prefix;
+  const articlePrefix: "article" = expectedPrefix.prefix;
+  void anyPrefix;
+  void articlePrefix;
+
+  // @ts-expect-error The prefix type can only be narrowed by passing a runtime-checked prefix.
+  parseTypeId<"article">(article);
+
+  const candidate: unknown = article;
+  if (isTypeId(candidate, "article")) {
+    const confirmedArticle: TypeID<"article"> = candidate;
+    void confirmedArticle;
+  }
+
+  // @ts-expect-error A generic prefix cannot be asserted without an expectedPrefix argument.
+  isTypeId<"article">(candidate);
+});
+
 test("rejects every official invalid TypeID vector", () => {
   expect(invalidVectors).toHaveLength(21);
   for (const value of invalidVectors) {

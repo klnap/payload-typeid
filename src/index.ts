@@ -39,6 +39,7 @@ function functionSpecs(q: (name: string) => string) {
       name: "payload_typeid_encode",
       args: "hex text",
       returns: "text",
+      volatility: "i",
       attributes: "LANGUAGE plpgsql IMMUTABLE",
       body: `
 DECLARE
@@ -63,6 +64,7 @@ END `,
       name: "payload_typeid_uuid_v7_hex",
       args: "",
       returns: "text",
+      volatility: "v",
       attributes: "LANGUAGE plpgsql VOLATILE",
       body: `
 DECLARE
@@ -80,6 +82,7 @@ END `,
       name: "payload_typeid_guard",
       args: "",
       returns: "trigger",
+      volatility: "v",
       attributes: "LANGUAGE plpgsql",
       body: `
 BEGIN
@@ -101,6 +104,8 @@ END `,
     // to_regprocedure takes argument types only, not parameter names.
     signature: `${q(spec.name)}(${spec.args.replace(/^\w+ /, "")})`,
     body: spec.body,
+    returns: spec.returns,
+    volatility: spec.volatility,
     create: `CREATE OR REPLACE FUNCTION ${q(spec.name)}(${spec.args}) RETURNS ${spec.returns} ${spec.attributes} AS $$${spec.body}$$;`,
   }));
 }
@@ -109,9 +114,9 @@ type PostgresPool = {
   query(text: string, values?: unknown[]): Promise<{ rows: Array<Record<string, unknown>> }>;
 };
 
-async function catalogValue(pool: PostgresPool, sql: string, values: unknown[]) {
+async function catalogRow(pool: PostgresPool, sql: string, values: unknown[]) {
   const { rows } = await pool.query(sql, values);
-  return rows[0]?.value as string | null | undefined;
+  return rows[0];
 }
 
 /**
@@ -122,6 +127,7 @@ async function installTypeIdDatabaseGuards(
   payload: Payload,
   guards: ReadonlyArray<TypeIdTableGuard>,
 ): Promise<void> {
+  if (guards.length === 0) return;
   if (payload.db.name !== "postgres") {
     payload.logger.warn(
       `payload-typeid: database guards are only installed on PostgreSQL; the "${payload.db.name}" adapter keeps application-level rules only.`,
@@ -130,10 +136,16 @@ async function installTypeIdDatabaseGuards(
   }
 
   const db = payload.db as unknown as {
+    idType?: string;
     pool: PostgresPool;
     schemaName?: string;
     tableNameMap?: Map<string, string>;
   };
+  if (db.idType !== "uuid") {
+    throw new TypeError(
+      'payload-typeid: PostgreSQL requires postgresAdapter({ idType: "uuid" }) when TypeID collections are enabled.',
+    );
+  }
   const schema = db.schemaName;
   if (schema !== undefined && !identifierPattern.test(schema)) {
     throw new TypeError(`payload-typeid: unsupported PostgreSQL schema name "${schema}".`);
@@ -151,49 +163,128 @@ async function installTypeIdDatabaseGuards(
         `payload-typeid: refusing to guard unsafe table "${table}" or prefix "${prefix}".`,
       );
     }
-    const relation = await catalogValue(pool, "SELECT to_regclass($1)::text AS value", [q(table)]);
-    if (!relation) {
+    const relation = await catalogRow(pool, "SELECT to_regclass($1)::text AS value", [q(table)]);
+    if (!relation?.value) {
       throw new TypeError(
         `payload-typeid: no table "${table}" for collection "${slug}". Set the collection's dbName or rename it before enabling TypeIDs.`,
       );
     }
+
+    const idColumn = await catalogRow(
+      pool,
+      `SELECT format_type(a.atttypid, a.atttypmod) AS value
+         FROM pg_attribute a
+        WHERE a.attrelid = to_regclass($1) AND a.attname = 'id'
+          AND a.attnum > 0 AND NOT a.attisdropped`,
+      [q(table)],
+    );
+    if (idColumn?.value !== "character varying" && idColumn?.value !== "text") {
+      throw new TypeError(
+        `payload-typeid: column "id" on table "${table}" for collection "${slug}" must be text or unbounded varchar; found ${String(idColumn?.value ?? "no column")}.`,
+      );
+    }
   }
 
-  // Only missing or differing objects are changed, so an up-to-date database needs no DDL and
-  // a role without table-owner rights can still start.
+  // Missing guards are installed during setup. Existing but altered guards fail closed so startup
+  // never silently drops or replaces database objects that may contain operator changes.
   const statements: string[] = [];
-  for (const spec of functionSpecs(q)) {
-    const current = await catalogValue(
+  const specs = functionSpecs(q);
+  const guardSignature = `${q("payload_typeid_guard")}()`;
+  const guardFunction = specs.find(({ signature }) => signature === guardSignature);
+  if (!guardFunction) throw new Error("payload-typeid: internal guard function is missing.");
+  for (const spec of specs) {
+    const current = await catalogRow(
       pool,
-      "SELECT prosrc AS value FROM pg_proc WHERE oid = to_regprocedure($1)",
+      `SELECT p.prosrc AS body, l.lanname AS language, p.provolatile AS volatility,
+              p.prorettype::regtype::text AS returns, p.prosecdef AS security_definer,
+              p.proconfig AS configuration
+         FROM pg_proc p JOIN pg_language l ON l.oid = p.prolang
+        WHERE p.oid = to_regprocedure($1)`,
       [spec.signature],
     );
-    if (current !== spec.body) statements.push(spec.create);
+    if (!current) {
+      statements.push(spec.create);
+      continue;
+    }
+    const mismatches = [
+      current.body !== spec.body && "body",
+      current.language !== "plpgsql" && "language",
+      current.volatility !== spec.volatility && "volatility",
+      current.returns !== spec.returns && "return type",
+      current.security_definer !== false && "security mode",
+      current.configuration !== null && "function configuration",
+    ].filter((value): value is string => Boolean(value));
+    if (mismatches.length > 0) {
+      throw new TypeError(
+        `payload-typeid: function ${spec.signature} differs in ${mismatches.join(", ")}. Repair it manually; startup will not replace existing functions.`,
+      );
+    }
   }
 
   for (const { prefix, table } of tables) {
     const constraint = `payload_typeid_${table}_id_check`;
     const trigger = `payload_typeid_${table}_guard`;
-    const constraintDef = await catalogValue(
+    const constraintState = await catalogRow(
       pool,
-      "SELECT pg_get_constraintdef(c.oid) AS value FROM pg_constraint c WHERE c.conrelid = to_regclass($1) AND c.conname = $2",
+      `SELECT pg_get_constraintdef(c.oid) AS definition, c.contype AS type,
+              c.convalidated AS validated, c.conkey = ARRAY[a.attnum]::smallint[] AS checks_id_only
+         FROM pg_constraint c
+         JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attname = 'id'
+                            AND a.attnum > 0 AND NOT a.attisdropped
+        WHERE c.conrelid = to_regclass($1) AND c.conname = $2`,
       [q(table), constraint],
     );
-    if (!constraintDef?.includes(`'^${prefix}_[0-7][0-9a-hjkmnp-tv-z]{25}$'`)) {
+    const expectedConstraint = `CHECK (((id)::text ~ '^${prefix}_[0-7][0-9a-hjkmnp-tv-z]{25}$'::text))`;
+    if (!constraintState) {
       statements.push(
-        `ALTER TABLE ${q(table)} DROP CONSTRAINT IF EXISTS "${constraint}";`,
         `ALTER TABLE ${q(table)} ADD CONSTRAINT "${constraint}" CHECK (id ~ '^${prefix}_[0-7][0-9a-hjkmnp-tv-z]{25}$');`,
       );
+    } else if (
+      constraintState.type !== "c" ||
+      constraintState.validated !== true ||
+      constraintState.checks_id_only !== true ||
+      constraintState.definition !== expectedConstraint
+    ) {
+      throw new TypeError(
+        `payload-typeid: constraint "${constraint}" on table "${table}" is invalid or does not match the required TypeID check. Repair it manually; startup will not replace existing constraints.`,
+      );
     }
-    const triggerDef = await catalogValue(
+
+    const triggerState = await catalogRow(
       pool,
-      "SELECT pg_get_triggerdef(t.oid) AS value FROM pg_trigger t WHERE t.tgrelid = to_regclass($1) AND t.tgname = $2 AND NOT t.tgisinternal",
-      [q(table), trigger],
+      `SELECT pg_get_triggerdef(t.oid) AS definition, t.tgenabled AS enabled,
+              t.tgtype::integer AS trigger_type, t.tgnargs::integer AS argument_count,
+              encode(t.tgargs, 'hex') AS arguments,
+              t.tgfoid = to_regprocedure($3) AS function_matches,
+              cardinality(t.tgattr) = 0 AS all_columns, t.tgqual IS NULL AS no_condition
+         FROM pg_trigger t
+        WHERE t.tgrelid = to_regclass($1) AND t.tgname = $2 AND NOT t.tgisinternal`,
+      [q(table), trigger, guardFunction.signature],
     );
-    if (!triggerDef?.includes(`payload_typeid_guard('${prefix}')`)) {
+
+    if (!triggerState) {
       statements.push(
-        `DROP TRIGGER IF EXISTS "${trigger}" ON ${q(table)};`,
         `CREATE TRIGGER "${trigger}" BEFORE INSERT OR UPDATE ON ${q(table)} FOR EACH ROW EXECUTE FUNCTION ${q("payload_typeid_guard")}('${prefix}');`,
+      );
+      continue;
+    }
+
+    const triggerDefinition = String(triggerState.definition);
+    const expectedArguments = Buffer.from(`${prefix}\0`).toString("hex");
+    const triggerIsActive = triggerState.enabled === "O" || triggerState.enabled === "A";
+    const triggerIsCorrect =
+      triggerIsActive &&
+      Number(triggerState.trigger_type) === 23 &&
+      Number(triggerState.argument_count) === 1 &&
+      triggerState.arguments === expectedArguments &&
+      triggerState.function_matches === true &&
+      triggerState.all_columns === true &&
+      triggerState.no_condition === true &&
+      triggerDefinition.includes("BEFORE INSERT OR UPDATE") &&
+      triggerDefinition.includes("FOR EACH ROW");
+    if (!triggerIsCorrect) {
+      throw new TypeError(
+        `payload-typeid: trigger "${trigger}" on table "${table}" is not active for ordinary writes or does not match the required guard (${triggerDefinition}). Repair it manually; startup will not replace existing triggers.`,
       );
     }
   }
@@ -225,7 +316,7 @@ const typeIdAlphabet = "0123456789abcdefghjkmnpqrstvwxyz";
 const maxUuid = (1n << 128n) - 1n;
 
 function validatePrefix(prefix: string): void {
-  if (!prefixPattern.test(prefix)) {
+  if (typeof prefix !== "string" || !prefixPattern.test(prefix)) {
     throw new TypeError(
       `Invalid TypeID prefix "${prefix}". Prefixes must be empty or 1–63 lowercase ASCII letters and underscores, starting and ending with a letter.`,
     );
@@ -264,19 +355,27 @@ export function fromUUID<const Prefix extends string>(
   uuid: string,
 ): TypeID<Prefix> {
   validatePrefix(prefix);
+  if (typeof uuid !== "string") {
+    throw new TypeError("Invalid UUID. Expected a canonical 36-character UUID string.");
+  }
   if (!uuidPattern.test(uuid)) {
     throw new TypeError(`Invalid UUID "${uuid}". Expected a canonical 36-character UUID.`);
   }
   return `${prefix ? `${prefix}_` : ""}${encodeUuid(uuid)}` as TypeID<Prefix>;
 }
 
-export function parseTypeId<const Prefix extends string = string>(
-  value: string,
-): ParsedTypeID<Prefix> {
+export function parseTypeId(value: unknown): ParsedTypeID<string>;
+export function parseTypeId<const Prefix extends string>(
+  value: unknown,
+  expectedPrefix: Prefix,
+): ParsedTypeID<Prefix>;
+export function parseTypeId(value: unknown, expectedPrefix?: string): ParsedTypeID<string> {
   if (typeof value !== "string") throw new TypeError("TypeID must be a string.");
+  if (expectedPrefix !== undefined) validatePrefix(expectedPrefix);
   const separator = value.lastIndexOf("_");
   const prefix = separator === -1 ? "" : value.slice(0, separator);
   const suffix = separator === -1 ? value : value.slice(separator + 1);
+  let parsed: ParsedTypeID<string>;
   try {
     validatePrefix(prefix);
     if (separator !== -1 && prefix === "") {
@@ -284,8 +383,8 @@ export function parseTypeId<const Prefix extends string = string>(
     }
     if (suffix.length !== 26) throw new TypeError("Suffix must contain exactly 26 characters.");
     const hex = decodeSuffix(suffix);
-    return {
-      prefix: prefix as Prefix,
+    parsed = {
+      prefix,
       uuid: `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`,
     };
   } catch (error) {
@@ -294,16 +393,24 @@ export function parseTypeId<const Prefix extends string = string>(
       { cause: error },
     );
   }
+  if (expectedPrefix !== undefined && prefix !== expectedPrefix) {
+    throw new TypeError(
+      `TypeID prefix mismatch: expected "${expectedPrefix}", received "${prefix}".`,
+    );
+  }
+  return parsed;
 }
 
 export function toUUID(value: string): string {
   return parseTypeId(value).uuid;
 }
 
-export function isTypeId<Prefix extends string = string>(
+export function isTypeId(value: unknown): value is TypeID;
+export function isTypeId<const Prefix extends string>(
   value: unknown,
-  expectedPrefix?: Prefix,
-): value is TypeID<Prefix> {
+  expectedPrefix: Prefix,
+): value is TypeID<Prefix>;
+export function isTypeId(value: unknown, expectedPrefix?: string): value is TypeID {
   if (typeof value !== "string") return false;
   try {
     const parsed = parseTypeId(value);

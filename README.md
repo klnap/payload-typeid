@@ -59,6 +59,15 @@ article.id; // for example "article_01m8d47saaepfr8kaw7mqdxs1h"
 
 The ID is the document's only identifier. There is no second public ID field and no lookup table.
 
+For PostgreSQL, configure the adapter with `idType: "uuid"`. This is required when the plugin manages at least one collection. The plugin fails during startup if PostgreSQL reports another ID strategy, before installing or changing its database guards.
+
+```ts
+db: postgresAdapter({
+  idType: "uuid",
+  pool: { connectionString: process.env.DATABASE_URL },
+});
+```
+
 ## Why?
 
 Payload's default IDs do not show what kind of record an ID refers to in logs, URLs, or API responses. Projects sometimes add a second, readable identifier for that purpose, which duplicates the key and needs translation. This package keeps one identifier: the readable prefix is part of the native Payload ID.
@@ -170,7 +179,7 @@ const copy = await payload.duplicate({ collection: "articles", id: article.id })
 copy.id !== article.id; // true
 ```
 
-Payload's `idType` setting for the database adapter does not need to change.
+PostgreSQL requires Payload's `idType: "uuid"` adapter setting. This keeps Payload's default ID strategy compatible across unmanaged collections and adapter-managed tables while TypeID collections use their own text `id` fields. Existing databases must be migrated deliberately; the plugin does not convert serial IDs or relations.
 
 ## Database guards (PostgreSQL)
 
@@ -194,10 +203,10 @@ Notes:
 
 ### Startup requirements
 
-Guard installation runs when Payload starts. It compares each function, constraint, and trigger with its expected definition and runs DDL only for objects that are missing or different. A database that is already up to date needs no DDL, so a runtime role without table-owner rights can still start.
+Guard installation runs when Payload starts. Missing guard functions, constraints, and triggers are installed. Existing objects are checked against their definitions and runtime state: functions must have the expected body and security settings, the `CHECK` must be validated and apply only to `id`, and the trigger must be enabled and invoke the expected function for inserts and updates. If an existing object differs, startup fails with a repair instruction; the plugin does not replace it. A database with current guards needs no DDL, so a restricted runtime role can start.
 
 - Each managed table must already exist in the schema Payload uses (see below). The plugin reports a missing table.
-- The first installation, or a plugin upgrade that changes a function body, needs a role that owns the affected functions and tables.
+- The first installation needs a role that owns the affected functions and tables. Guard changes in a plugin upgrade require manual review and repair; startup will not replace existing guard objects.
 - Existing rows must satisfy the `CHECK`. If they do not, startup fails and no guard is installed. Migrate those rows first.
 - Guards are created in the schema set by `schemaName` in the Payload database adapter. Without `schemaName`, objects are unqualified and resolve through `search_path`, as Payload's tables do.
 - The functions use `gen_random_uuid()`, built into PostgreSQL 13 and later.
@@ -206,7 +215,7 @@ The schema tests (non-default schema with a same-named table in `public`, a rest
 
 ### What the guards cannot stop
 
-A superuser can disable triggers or constraints. `DROP`, `TRUNCATE`, and restoring an older backup bypass all rules. Keep those privileges with migrations and operators.
+A superuser can disable triggers or constraints. An origin-enabled trigger (`tgenabled = 'O'`) does not fire when a privileged session sets `session_replication_role = replica`. `DROP`, `TRUNCATE`, and restoring an older backup can bypass or replace the guards. Keep those privileges with migrations and operators.
 
 ## Existing databases
 
@@ -238,31 +247,33 @@ isTypeId(id); // true
 isTypeId(id, "article"); // true
 isTypeId(id, "author"); // false
 
-const uuid = parseTypeId(id).uuid; // canonical UUID string
+const parsed = parseTypeId(id); // prefix is inferred as string
+const article = parseTypeId(id, "article"); // runtime-checks the prefix; inferred as "article"
+const uuid = article.uuid; // canonical UUID string
 fromUUID("article", uuid) === id; // true
 toUUID(id) === uuid; // true
 ```
 
-| Export                             | Description                                                                  |
-| ---------------------------------- | ---------------------------------------------------------------------------- |
-| `generateTypeId(prefix)`           | Returns a TypeID with a new UUIDv7.                                          |
-| `isTypeId(value, expectedPrefix?)` | Runtime check that `value` is a valid TypeID, optionally with that prefix.   |
-| `parseTypeId(value)`               | Returns `{ prefix, uuid }`. Throws `TypeError` on invalid input.             |
-| `fromUUID(prefix, uuid)`           | Encodes a canonical UUID as a TypeID. Accepts UUIDs of any version.          |
-| `toUUID(value)`                    | Returns the canonical UUID of a TypeID. Throws `TypeError` on invalid input. |
-| `TypeID<Prefix>`                   | Compile-time string type. It does not validate values at runtime.            |
-| `TypeIdOptions`                    | The options type for `typeId()`.                                             |
+| Export                                 | Description                                                                                                                                                            |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `generateTypeId(prefix)`               | Returns a TypeID with a new UUIDv7.                                                                                                                                    |
+| `isTypeId(value[, expectedPrefix])`    | Runtime check; with an expected prefix, narrows to `TypeID<typeof expectedPrefix>`.                                                                                    |
+| `parseTypeId(value[, expectedPrefix])` | Returns `{ prefix, uuid }`; without a prefix, `prefix` is `string`. With one, runtime-checks and infers that literal. Throws `TypeError` on invalid input or mismatch. |
+| `fromUUID(prefix, uuid)`               | Encodes a canonical UUID as a TypeID. Accepts UUIDs of any version.                                                                                                    |
+| `toUUID(value)`                        | Returns the canonical UUID of a TypeID. Throws `TypeError` on invalid input.                                                                                           |
+| `TypeID<Prefix>`                       | Compile-time string type. It does not validate values at runtime.                                                                                                      |
+| `TypeIdOptions`                        | The options type for `typeId()`.                                                                                                                                       |
 
 `TypeID<Prefix>` documents intent in your types. Use `isTypeId` to check untrusted input. Generated Payload document types do not know which prefix a collection uses.
 
 ## Compatibility
 
-| Area          | Support                                                                                                                                                                                                 |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Payload       | Peer range `^3.1.1`. PostgreSQL integration tests run on `3.1.1`, `3.68.4`, `3.71.0`, and the development version (currently `3.94.2`). Other 3.x versions are not tested. Payload 4 is unverified.     |
-| Database      | PostgreSQL integration tests run on PostgreSQL 16, with the default serial ID strategy and `idType: "uuid"`. Guards are PostgreSQL-only; other adapters log a warning and keep application-level rules. |
-| Node.js       | `>=22.14.0`. Payload's own engine requirements also apply.                                                                                                                                              |
-| Module format | ESM only.                                                                                                                                                                                               |
+| Area          | Support                                                                                                                                                                                             |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Payload       | Peer range `^3.1.1`. PostgreSQL integration tests run on `3.1.1`, `3.68.4`, `3.71.0`, and the development version (currently `3.94.2`). Other 3.x versions are not tested. Payload 4 is unverified. |
+| Database      | PostgreSQL integration tests run on PostgreSQL 16 with `idType: "uuid"`. Other adapters log a warning and keep application-level rules; the UUID strategy requirement applies to PostgreSQL.        |
+| Node.js       | `>=22.14.0`. Payload's own engine requirements also apply.                                                                                                                                          |
+| Module format | ESM only.                                                                                                                                                                                           |
 
 ## Identifier format
 
