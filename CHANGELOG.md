@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.13
+
+### Patch Changes
+
+- d226647: Simplify the README strategy, configuration, and PostgreSQL guidance.
+
 ## 0.3.12
 
 ### Patch Changes
