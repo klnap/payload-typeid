@@ -8,6 +8,9 @@ const root = resolve(import.meta.dir, "..");
 const exception = JSON.parse(
   readFileSync(resolve(root, "security/exceptions/0.3.12.json"), "utf8"),
 );
+const exception13 = JSON.parse(
+  readFileSync(resolve(root, "security/exceptions/0.3.13.json"), "utf8"),
+);
 const inventory = JSON.parse(
   readFileSync(resolve(root, "artifacts/dependency-advisories-0.3.12.json"), "utf8"),
 );
@@ -38,6 +41,26 @@ try {
   if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
 }
 const changelogText = readFileSync(resolve(root, "CHANGELOG.md"), "utf8");
+const inventory13 = JSON.parse(
+  readFileSync(resolve(root, "artifacts/dependency-advisories-0.3.13.json"), "utf8"),
+);
+const baselineRaw13 = readFileSync(
+  resolve(root, "security/audit-results/0.3.13-final-live.json"),
+  "utf8",
+);
+const rawStderr13 = readFileSync(
+  resolve(root, "security/audit-results/0.3.13-final-live.stderr"),
+  "utf8",
+);
+const rawExitCode13 = readFileSync(
+  resolve(root, "security/audit-results/0.3.13-final-live.exit-code"),
+  "utf8",
+);
+const inventoryRaw13 = readFileSync(
+  resolve(root, "artifacts/dependency-advisories-0.3.13.json"),
+  "utf8",
+);
+const changeset13 = readFileSync(resolve(root, exception13.changeset.path), "utf8");
 const previousRelease = process.env.SECURITY_EXCEPTION_RELEASE;
 
 const validate = (
@@ -65,6 +88,35 @@ const validate = (
     rawStderr,
     rawExitCode,
     inventoryRaw,
+    lockRaw: overrides.lockRaw ?? lockRaw,
+    currentReport: overrides.currentReport ?? baseline,
+  });
+
+const validate13 = (
+  overrides: {
+    now?: Date;
+    currentRaw?: string;
+    currentReport?: Record<string, unknown>;
+    exception?: typeof exception13;
+    lockRaw?: string;
+    packageManifest?: typeof packageManifest;
+    changesetText?: string | null;
+    changelogText?: string;
+  } = {},
+) =>
+  validateSecurityException({
+    now: overrides.now ?? new Date("2026-12-02T22:50:00.000Z"),
+    packageManifest: overrides.packageManifest ?? packageManifest,
+    changesetText:
+      overrides.changesetText === null ? undefined : (overrides.changesetText ?? changeset13),
+    changelogText: overrides.changelogText ?? changelogText,
+    exception: overrides.exception ?? exception13,
+    inventory: inventory13,
+    baselineRaw: baselineRaw13,
+    currentRaw: overrides.currentRaw ?? baselineRaw13,
+    rawStderr: rawStderr13,
+    rawExitCode: rawExitCode13,
+    inventoryRaw: inventoryRaw13,
     lockRaw: overrides.lockRaw ?? lockRaw,
     currentReport: overrides.currentReport ?? baseline,
   });
@@ -193,5 +245,39 @@ describe("release-scoped security exception", () => {
   it("rejects use outside the explicitly approved release", () => {
     process.env.SECURITY_EXCEPTION_RELEASE = "0.3.13";
     expect(() => validate()).toThrow("not enabled for this workflow release");
+  });
+
+  it("accepts the separate 0.3.13 exception only for its exact audit and Changeset", () => {
+    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.13";
+    expect(validate13()).toHaveLength(21);
+    expect(exception13.sourceVersion).toBe("0.3.12");
+    expect(exception13.expiresAt).toBe("2026-12-16T21:38:07.900Z");
+  });
+
+  it("accepts versioned 0.3.13 after Changesets consumes the patch Changeset", () => {
+    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.13";
+    expect(
+      validate13({
+        packageManifest: { ...packageManifest, version: "0.3.13" },
+        changesetText: null,
+        changelogText: "# Changelog\n\n## 0.3.13\n",
+      }),
+    ).toHaveLength(21);
+  });
+
+  it("fails closed on expiry or an unexpected critical advisory for 0.3.13", () => {
+    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.13";
+    expect(() => validate13({ now: new Date(exception13.expiresAt) })).toThrow(
+      "expired or has an invalid validity window",
+    );
+    const changed = structuredClone(baseline);
+    changed.tar.push({
+      url: "https://github.com/advisories/GHSA-2345-6789-2345",
+      severity: "critical",
+      vulnerable_versions: "*",
+    });
+    expect(() => validate13({ currentReport: changed })).toThrow(
+      "Current security findings differ from the approved complete audit baseline",
+    );
   });
 });

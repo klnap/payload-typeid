@@ -108,7 +108,7 @@ jobs:
 
       - name: Validate the release-scoped security exception
         env:
-          SECURITY_EXCEPTION_RELEASE: 0.3.12
+          SECURITY_EXCEPTION_RELEASE: 0.3.13
           SECURITY_AUDIT_OUTPUT: ${{ runner.temp }}/payload-typeid-security-audit.json
         run: bun run audit:security
 
