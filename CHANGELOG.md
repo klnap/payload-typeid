@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.12
+
+### Patch Changes
+
+- 430da69: Add the optional Secondary identity strategy while preserving native document IDs and relationships. Enforce required PostgreSQL identity schema invariants across supported Payload adapter versions and use consistent public identity-mutation errors.
+
 ## 0.3.11
 
 ### Patch Changes
