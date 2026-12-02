@@ -82,7 +82,7 @@ const validate = (
 ) =>
   validateSecurityException({
     now: overrides.now ?? new Date("2026-12-02T21:40:00.000Z"),
-    packageManifest: overrides.packageManifest ?? packageManifest,
+    packageManifest: overrides.packageManifest ?? { ...packageManifest, version: "0.3.12" },
     changesetText:
       overrides.changesetText === null ? undefined : (overrides.changesetText ?? changesetText),
     changelogText: overrides.changelogText ?? changelogText,
