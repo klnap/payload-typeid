@@ -60,7 +60,12 @@ const inventoryRaw13 = readFileSync(
   resolve(root, "artifacts/dependency-advisories-0.3.13.json"),
   "utf8",
 );
-const changeset13 = readFileSync(resolve(root, exception13.changeset.path), "utf8");
+let changeset13: string | undefined;
+try {
+  changeset13 = readFileSync(resolve(root, exception13.changeset.path), "utf8");
+} catch (error) {
+  if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+}
 const previousRelease = process.env.SECURITY_EXCEPTION_RELEASE;
 
 const validate = (
