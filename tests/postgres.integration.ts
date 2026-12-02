@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { postgresAdapter } from "@payloadcms/db-postgres";
-import { buildConfig, getPayload, type Plugin } from "payload";
+import { APIError, buildConfig, getPayload, type Plugin } from "payload";
 import { fromUUID, isTypeId, parseTypeId, typeId } from "@klnap/payload-typeid";
 
 const databaseURL = process.env.PAYLOAD_TYPEID_TEST_DATABASE_URL;
@@ -229,8 +229,8 @@ test("uses native TypeIDs with Payload and PostgreSQL adapter ID types", async (
       overrideAccess: false,
     }),
   ).rejects.toThrow(/not allowed/i);
-  await expect(
-    payload.create({
+  const suppliedIdError = await payload
+    .create({
       collection: "articles",
       data: {
         id: "articles_caller_supplied",
@@ -239,16 +239,32 @@ test("uses native TypeIDs with Payload and PostgreSQL adapter ID types", async (
         author: author.id,
       },
       overrideAccess: true,
-    }),
-  ).rejects.toThrow(/owns its IDs/);
-  await expect(
-    payload.update({
+    })
+    .then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+  expect(suppliedIdError).toBeInstanceOf(APIError);
+  expect(suppliedIdError).toMatchObject({
+    message: expect.stringMatching(/owns its IDs/),
+    status: 400,
+  });
+  const mutationError = await payload
+    .update({
       collection: "articles",
       id: article.id,
       data: { id: "articles_replacement", title: "Replacement ID" },
       overrideAccess: true,
-    }),
-  ).rejects.toThrow(/immutable/);
+    })
+    .then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+  expect(mutationError).toBeInstanceOf(APIError);
+  expect(mutationError).toMatchObject({
+    message: expect.stringMatching(/immutable/),
+    status: 400,
+  });
   expect(
     (
       await payload.findByID({

@@ -1,6 +1,8 @@
 import { Buffer } from "node:buffer";
+import { createHash } from "node:crypto";
 import { randomBytes } from "node:crypto";
 import {
+  APIError,
   type CollectionConfig,
   type Config,
   type Field,
@@ -13,10 +15,12 @@ import {
 interface TypeIdTableGuard {
   slug: string;
   prefix: string;
+  versioned?: boolean;
 }
 
 const identifierPattern = /^[a-z_][a-z0-9_]*$/;
 const prefixSafePattern = /^[a-z]([a-z_]{0,61}[a-z])?$/;
+const adaptersWithSecondarySchemaHooks = new WeakSet<object>();
 
 // Payload's Postgres table name for a collection slug: camelCase and hyphens become underscores.
 function tableNameForSlug(slug: string): string {
@@ -30,6 +34,10 @@ function tableNameForSlug(slug: string): string {
 // Objects are qualified with the adapter's schema; without one they stay unqualified, like Payload's tables.
 function qualifier(schema: string | undefined): (name: string) => string {
   return (name) => (schema ? `"${schema}"."${name}"` : `"${name}"`);
+}
+
+function quoteLiteral(value: string): string {
+  return `'${value.replaceAll("'", "''")}'`;
 }
 
 // Mirrors encodeUuid/decodeSuffix: a 128-bit value as 26 Base32 characters, most significant first.
@@ -112,6 +120,12 @@ END `,
 
 type PostgresPool = {
   query(text: string, values?: unknown[]): Promise<{ rows: Array<Record<string, unknown>> }>;
+  connect?: () => Promise<PostgresConnection>;
+};
+
+type PostgresConnection = {
+  query(text: string, values?: unknown[]): Promise<{ rows: Array<Record<string, unknown>> }>;
+  release(): void;
 };
 
 async function catalogRow(pool: PostgresPool, sql: string, values: unknown[]) {
@@ -295,13 +309,366 @@ async function installTypeIdDatabaseGuards(
   }
 }
 
+async function validateSecondaryTypeIdSchema(
+  payload: Payload,
+  guards: ReadonlyArray<TypeIdTableGuard>,
+  queryPool?: Pick<PostgresPool, "query">,
+): Promise<
+  | Array<
+      TypeIdTableGuard & {
+        table: string;
+        tableSchema: string;
+        versionTable?: string;
+      }
+    >
+  | undefined
+> {
+  if (guards.length === 0) return [];
+  if (payload.db.name !== "postgres") {
+    payload.logger.warn(
+      `payload-typeid: secondary database guards are only installed on PostgreSQL; the "${payload.db.name}" adapter relies on Payload field validation and hooks.`,
+    );
+    return undefined;
+  }
+
+  const db = payload.db as unknown as {
+    pool: PostgresPool;
+    schemaName?: string;
+    versionsSuffix?: string;
+    tableNameMap?: Map<string, string>;
+  };
+  const schema = db.schemaName;
+  if (schema !== undefined && !identifierPattern.test(schema)) {
+    throw new TypeError(`payload-typeid: unsupported PostgreSQL schema name "${schema}".`);
+  }
+  const q = qualifier(schema);
+  const pool = queryPool ?? db.pool;
+
+  const resolved: Array<
+    TypeIdTableGuard & {
+      table: string;
+      tableSchema: string;
+      versionTable?: string;
+    }
+  > = [];
+  for (const { slug, prefix, versioned } of guards) {
+    const defaultName = tableNameForSlug(slug);
+    const table = db.tableNameMap?.get(defaultName) ?? defaultName;
+    if (!identifierPattern.test(table)) {
+      throw new TypeError(`payload-typeid: refusing to validate unsafe table "${table}".`);
+    }
+    const state = await catalogRow(
+      pool,
+      `SELECT format_type(a.atttypid, a.atttypmod) AS column_type, a.attnotnull AS required,
+              n.nspname AS table_schema,
+              EXISTS (
+                SELECT 1 FROM pg_index i
+                 WHERE i.indrelid = a.attrelid AND i.indisunique AND i.indisvalid AND i.indisready
+                   AND i.indpred IS NULL AND i.indexprs IS NULL AND i.indnkeyatts = 1
+                   AND i.indnatts = 1 AND i.indkey[0] = a.attnum
+              ) AS unique
+         FROM pg_attribute a
+         JOIN pg_class r ON r.oid = a.attrelid
+         JOIN pg_namespace n ON n.oid = r.relnamespace
+        WHERE a.attrelid = to_regclass($1) AND a.attname = 'type_id'
+          AND a.attnum > 0 AND NOT a.attisdropped`,
+      [q(table)],
+    );
+    if (!state) {
+      throw new TypeError(
+        `payload-typeid: secondary strategy needs column "type_id" on table "${table}" for collection "${slug}". Add the field through a Payload migration and backfill existing documents before enabling the plugin.`,
+      );
+    }
+    if (
+      (state.column_type !== "character varying" && state.column_type !== "text") ||
+      state.required !== true ||
+      state.unique !== true
+    ) {
+      throw new TypeError(
+        `payload-typeid: secondary column "type_id" on table "${table}" for collection "${slug}" must be text or unbounded varchar, NOT NULL, and uniquely indexed (schema ${String(state.table_schema)}, found type ${String(state.column_type)}, NOT NULL ${String(state.required)}, unique ${String(state.unique)}). Complete the adoption migration before enabling the plugin.`,
+      );
+    }
+
+    let versionTable: string | undefined;
+    if (versioned) {
+      const versionsSuffix = db.versionsSuffix ?? "_v";
+      const defaultVersionTableName = `_${defaultName}${versionsSuffix}`;
+      const versionTableName = `_${table}${versionsSuffix}`;
+      versionTable =
+        db.tableNameMap?.get(defaultVersionTableName) ??
+        db.tableNameMap?.get(versionTableName) ??
+        versionTableName;
+      const versionColumn = await catalogRow(
+        pool,
+        `SELECT format_type(a.atttypid, a.atttypmod) AS column_type, a.attnotnull AS required,
+                n.nspname AS table_schema
+           FROM pg_attribute a
+           JOIN pg_class r ON r.oid = a.attrelid
+           JOIN pg_namespace n ON n.oid = r.relnamespace
+          WHERE a.attrelid = to_regclass($1) AND a.attname = 'version_type_id'
+            AND a.attnum > 0 AND NOT a.attisdropped`,
+        [q(versionTable)],
+      );
+      if (
+        !versionColumn ||
+        (versionColumn.column_type !== "character varying" && versionColumn.column_type !== "text")
+      ) {
+        throw new TypeError(
+          `payload-typeid: versioned collection "${slug}" needs a text or unbounded varchar "version_type_id" column on table "${versionTable}" in schema ${String(versionColumn?.table_schema ?? schema ?? "search_path")}. Apply the Payload version-field migration before enabling the secondary strategy.`,
+        );
+      }
+      if (versionColumn.required !== true) {
+        throw new TypeError(
+          `payload-typeid: versioned collection "${slug}" needs a NOT NULL "version_type_id" column on table "${versionTable}". Backfill version identities and apply the final Payload migration before enabling the secondary strategy.`,
+        );
+      }
+    }
+    resolved.push({
+      slug,
+      prefix,
+      versioned,
+      table,
+      tableSchema: String(state.table_schema),
+      versionTable,
+    });
+  }
+  return resolved;
+}
+
+function secondaryGuardFunctionSpec(q: (name: string) => string) {
+  const name = "payload_typeid_secondary_guard";
+  const body = `
+DECLARE
+  parent_identity text;
+BEGIN
+  IF TG_OP = 'UPDATE'
+     AND (to_jsonb(NEW) -> TG_ARGV[0]) IS DISTINCT FROM (to_jsonb(OLD) -> TG_ARGV[0]) THEN
+    RAISE EXCEPTION 'Secondary TypeID values are immutable (table %, column %)', TG_TABLE_NAME, TG_ARGV[0]
+      USING ERRCODE = 'check_violation';
+  END IF;
+  IF TG_NARGS = 3 THEN
+    IF NEW.parent_id IS NULL THEN
+      RAISE EXCEPTION 'Version TypeID must reference a parent document (table %)', TG_TABLE_NAME
+        USING ERRCODE = 'check_violation';
+    END IF;
+    EXECUTE format('SELECT type_id FROM %I.%I WHERE id = $1', TG_ARGV[1], TG_ARGV[2])
+      INTO parent_identity USING NEW.parent_id;
+    IF parent_identity IS NULL OR (to_jsonb(NEW) -> TG_ARGV[0]) IS DISTINCT FROM to_jsonb(parent_identity) THEN
+      RAISE EXCEPTION 'Version TypeID must match its parent document (table %)', TG_TABLE_NAME
+        USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  RETURN NEW;
+END `;
+  return {
+    name,
+    signature: `${q(name)}()`,
+    body,
+    create: `CREATE FUNCTION ${q(name)}() RETURNS trigger LANGUAGE plpgsql AS $$${body}$$;`,
+  };
+}
+
+function secondaryGuardObjectName(table: string, suffix: string): string {
+  const digest = createHash("sha256").update(table).digest("hex").slice(0, 16);
+  return `payload_typeid_secondary_${digest}_${suffix}`;
+}
+
+async function installSecondaryTypeIdDatabaseGuards(
+  payload: Payload,
+  guards: ReadonlyArray<TypeIdTableGuard>,
+): Promise<void> {
+  if (guards.length === 0) return;
+  if (payload.db.name !== "postgres") {
+    await validateSecondaryTypeIdSchema(payload, guards);
+    return;
+  }
+
+  const db = payload.db as unknown as {
+    pool: PostgresPool;
+    schemaName?: string;
+  };
+  const connection = await db.pool.connect?.();
+  if (!connection) {
+    throw new TypeError(
+      "payload-typeid: PostgreSQL adapter pool must support checked-out connections.",
+    );
+  }
+  const lockKey = "payload-typeid:secondary-guard-installation";
+  let locked = false;
+  try {
+    await connection.query("SELECT pg_advisory_lock(hashtextextended($1, 0))", [lockKey]);
+    locked = true;
+    const tables = await validateSecondaryTypeIdSchema(payload, guards, connection);
+    if (!tables || tables.length === 0) return;
+
+    const schema = db.schemaName;
+    const q = qualifier(schema);
+    const pool = connection;
+    const statements: string[] = [];
+    const spec = secondaryGuardFunctionSpec(q);
+    const functionState = await catalogRow(
+      pool,
+      `SELECT p.prosrc AS body, l.lanname AS language, p.provolatile AS volatility,
+            p.prorettype::regtype::text AS returns, p.prosecdef AS security_definer,
+            p.proconfig AS configuration
+       FROM pg_proc p JOIN pg_language l ON l.oid = p.prolang
+      WHERE p.oid = to_regprocedure($1)`,
+      [spec.signature],
+    );
+    if (!functionState) statements.push(spec.create);
+    else {
+      const mismatches = [
+        functionState.body !== spec.body && "body",
+        functionState.language !== "plpgsql" && "language",
+        functionState.volatility !== "v" && "volatility",
+        functionState.returns !== "trigger" && "return type",
+        functionState.security_definer !== false && "security mode",
+        functionState.configuration !== null && "function configuration",
+      ].filter((value): value is string => Boolean(value));
+      if (mismatches.length > 0) {
+        throw new TypeError(
+          `payload-typeid: function ${spec.signature} differs in ${mismatches.join(", ")}. Repair it manually; startup will not replace existing functions.`,
+        );
+      }
+    }
+
+    for (const { slug, prefix, table, tableSchema, versionTable } of tables) {
+      const targets: Array<{
+        table: string;
+        column: string;
+        requireValue: boolean;
+        parentTable?: string;
+        parentSchema?: string;
+        constraintSuffix: string;
+        triggerSuffix: string;
+      }> = [
+        {
+          table,
+          column: "type_id",
+          requireValue: false,
+          parentTable: undefined,
+          parentSchema: undefined,
+          constraintSuffix: "check",
+          triggerSuffix: "immutable",
+        },
+        ...(versionTable
+          ? [
+              {
+                table: versionTable,
+                column: "version_type_id",
+                requireValue: true,
+                parentTable: table,
+                parentSchema: tableSchema,
+                constraintSuffix: "version_check",
+                triggerSuffix: "version_immutable",
+              },
+            ]
+          : []),
+      ];
+      for (const target of targets) {
+        const { column } = target;
+        const constraint = secondaryGuardObjectName(table, target.constraintSuffix);
+        const trigger = secondaryGuardObjectName(table, target.triggerSuffix);
+        const constraintState = await catalogRow(
+          pool,
+          `SELECT pg_get_constraintdef(c.oid) AS definition, c.contype AS type,
+                c.convalidated AS validated, c.conkey = ARRAY[a.attnum]::smallint[] AS checks_column
+           FROM pg_constraint c
+           JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attname = $3
+                              AND a.attnum > 0 AND NOT a.attisdropped
+          WHERE c.conrelid = to_regclass($1) AND c.conname = $2`,
+          [q(target.table), constraint, column],
+        );
+        const typeIdExpression = `${column} ~ '^${prefix}_[0-7][0-9a-hjkmnp-tv-z]{25}$'`;
+        const expectedConstraint = target.requireValue
+          ? `CHECK (((${column} IS NOT NULL) AND (${typeIdExpression}::text)))`
+          : `CHECK ((${typeIdExpression}::text))`;
+        if (!constraintState) {
+          statements.push(
+            `ALTER TABLE ${q(target.table)} ADD CONSTRAINT "${constraint}" CHECK (${target.requireValue ? `${column} IS NOT NULL AND (${typeIdExpression})` : typeIdExpression});`,
+          );
+        } else if (
+          constraintState.type !== "c" ||
+          constraintState.validated !== true ||
+          constraintState.checks_column !== true ||
+          String(constraintState.definition).replaceAll(`(${column})::text`, column) !==
+            expectedConstraint
+        ) {
+          throw new TypeError(
+            `payload-typeid: constraint "${constraint}" on table "${target.table}" for collection "${slug}" is invalid or does not match the required TypeID prefix and format check (found ${String(constraintState.definition)}). Repair it manually; startup will not replace existing constraints.`,
+          );
+        }
+
+        const triggerState = await catalogRow(
+          pool,
+          `SELECT pg_get_triggerdef(t.oid) AS definition, t.tgenabled AS enabled,
+                t.tgtype::integer AS trigger_type, t.tgnargs::integer AS argument_count,
+                encode(t.tgargs, 'hex') AS arguments,
+                t.tgfoid = to_regprocedure($3) AS function_matches,
+                cardinality(t.tgattr) = 0 AS all_columns, t.tgqual IS NULL AS no_condition
+           FROM pg_trigger t
+          WHERE t.tgrelid = to_regclass($1) AND t.tgname = $2 AND NOT t.tgisinternal`,
+          [q(target.table), trigger, spec.signature],
+        );
+        const triggerArguments = [
+          column,
+          ...(target.parentSchema && target.parentTable
+            ? [target.parentSchema, target.parentTable]
+            : []),
+        ];
+        const triggerEvents = target.parentTable ? "INSERT OR UPDATE" : "UPDATE";
+        if (!triggerState) {
+          statements.push(
+            `CREATE TRIGGER "${trigger}" BEFORE ${triggerEvents} ON ${q(target.table)} FOR EACH ROW EXECUTE FUNCTION ${q(spec.name)}(${triggerArguments.map(quoteLiteral).join(", ")});`,
+          );
+          continue;
+        }
+        const expectedArguments = Buffer.from(`${triggerArguments.join("\0")}\0`).toString("hex");
+        const triggerDefinition = String(triggerState.definition);
+        const active = triggerState.enabled === "O" || triggerState.enabled === "A";
+        const correct =
+          active &&
+          Number(triggerState.trigger_type) === (target.parentTable ? 23 : 19) &&
+          Number(triggerState.argument_count) === triggerArguments.length &&
+          triggerState.arguments === expectedArguments &&
+          triggerState.function_matches === true &&
+          triggerState.all_columns === true &&
+          triggerState.no_condition === true &&
+          triggerDefinition.includes(`BEFORE ${triggerEvents}`) &&
+          triggerDefinition.includes("FOR EACH ROW");
+        if (!correct) {
+          throw new TypeError(
+            `payload-typeid: trigger "${trigger}" on table "${target.table}" is not active for ordinary updates or does not match the required immutable TypeID guard (${triggerDefinition}). Repair it manually; startup will not replace existing triggers.`,
+          );
+        }
+      }
+    }
+
+    if (statements.length > 0) {
+      // PostgreSQL executes this multi-command query transactionally; a failed constraint leaves no partial guards.
+      await pool.query(statements.join("\n"));
+    }
+  } finally {
+    try {
+      if (locked) {
+        await connection.query("SELECT pg_advisory_unlock(hashtextextended($1, 0))", [lockKey]);
+      }
+    } finally {
+      connection.release();
+    }
+  }
+}
+
 export type TypeID<Prefix extends string = string> = string extends Prefix
   ? string
   : Prefix extends ""
     ? string
     : `${Prefix}_${string}`;
 
+export type TypeIdStrategy = "primary" | "secondary";
+
 export interface TypeIdOptions {
+  strategy?: TypeIdStrategy;
   collections?: Record<string, boolean | string>;
 }
 
@@ -450,21 +817,18 @@ function deriveCollectionPrefix(slug: string): string {
   return words.join("_").toLowerCase();
 }
 
-function hasCustomID(fields: Field[]): boolean {
-  return flattenAllFields({ fields }).some((field) => "name" in field && field.name === "id");
-}
-
 function createIDField(prefix: string): Field {
   return {
     name: "id",
     type: "text",
-    required: true,
+    // The primary key stays non-null in PostgreSQL. The optional Payload
+    // field lets GraphQL omit a value that the plugin generates server-side.
+    required: false,
     admin: { hidden: true, readOnly: true },
     access: {
       create: () => true,
       update: () => false,
     },
-    defaultValue: () => generateTypeId(prefix),
     hooks: {
       beforeChange: [
         ({ operation, originalDoc, value }) => {
@@ -475,6 +839,47 @@ function createIDField(prefix: string): Field {
       beforeDuplicate: [() => generateTypeId(prefix)],
     },
   };
+}
+
+function createTypeIDField(prefix: string): Field {
+  return {
+    name: "type_id",
+    label: "TypeID",
+    type: "text",
+    required: true,
+    unique: true,
+    localized: false,
+    admin: {
+      readOnly: true,
+      condition: (_data, _siblingData, { operation }) => operation !== "create",
+      description: "Automatically generated. This identifier cannot be changed.",
+    },
+    validate: (value: string | null | undefined) =>
+      isTypeId(value, prefix) || `TypeID must be a valid identifier with prefix "${prefix}".`,
+    hooks: {
+      beforeChange: [
+        ({ operation, originalDoc, req, value }) => {
+          if (operation === "create") return value ?? generateTypeId(prefix);
+          const existing = originalDoc?.type_id;
+          if (req.context.isRestoringVersion) return existing ?? value ?? generateTypeId(prefix);
+          if (existing !== undefined && value !== undefined && value !== existing) {
+            throw new APIError(
+              "TypeID values are immutable after document creation.",
+              400,
+              null,
+              true,
+            );
+          }
+          return existing ?? value ?? generateTypeId(prefix);
+        },
+      ],
+      beforeDuplicate: [() => generateTypeId(prefix)],
+    },
+  };
+}
+
+function hasCollectionField(fields: Field[], name: string): boolean {
+  return flattenAllFields({ fields }).some((field) => "name" in field && field.name === name);
 }
 
 function withIDOwnership(collection: CollectionConfig, prefix: string): CollectionConfig {
@@ -491,20 +896,122 @@ function withIDOwnership(collection: CollectionConfig, prefix: string): Collecti
           if (operation === "create") {
             const createArgs = args as { customID?: unknown; data?: Record<string, unknown> };
             if (createArgs.customID !== undefined || createArgs.data?.id !== undefined) {
-              throw new TypeError(
+              throw new APIError(
                 `Collection "${collection.slug}" owns its IDs; omit customID and data.id when creating documents.`,
+                400,
+                null,
+                true,
               );
             }
           }
           if (operation === "update") {
-            const updateArgs = args as { data?: Record<string, unknown> };
+            const updateArgs = args as { id?: unknown; data?: Record<string, unknown> };
             if (updateArgs.data?.id !== undefined) {
-              throw new TypeError(
+              if (updateArgs.data.id === updateArgs.id) {
+                const data = { ...updateArgs.data };
+                delete data.id;
+                return { ...args, data };
+              }
+              throw new APIError(
                 `Collection "${collection.slug}" IDs are immutable; omit data.id when updating documents.`,
+                400,
+                null,
+                true,
               );
             }
           }
           return args;
+        },
+      ],
+    },
+  };
+}
+
+function withSecondaryIdentity(collection: CollectionConfig, prefix: string): CollectionConfig {
+  const beforeOperation = collection.hooks?.beforeOperation ?? [];
+  const beforeValidate = collection.hooks?.beforeValidate ?? [];
+  return {
+    ...collection,
+    fields: [createTypeIDField(prefix), ...collection.fields],
+    hooks: {
+      ...collection.hooks,
+      beforeOperation: [
+        ...beforeOperation,
+        ({ operation, args }) => {
+          const operationArgs = args as {
+            data?: Record<string, unknown>;
+            duplicateFromID?: unknown;
+            where?: unknown;
+          };
+          if (
+            operation === "update" &&
+            operationArgs.where !== undefined &&
+            operationArgs.data &&
+            Object.hasOwn(operationArgs.data, "type_id")
+          ) {
+            throw new APIError(
+              `Collection "${collection.slug}" owns type_id; update-by-where cannot change it.`,
+              400,
+              null,
+              true,
+            );
+          }
+          if (
+            operation === "create" &&
+            operationArgs.data &&
+            Object.hasOwn(operationArgs.data, "type_id")
+          ) {
+            if (operationArgs.duplicateFromID !== undefined) {
+              const data = { ...operationArgs.data };
+              delete data.type_id;
+              return { ...args, data };
+            }
+            throw new APIError(
+              `Collection "${collection.slug}" owns type_id; omit it when creating documents.`,
+              400,
+              null,
+              true,
+            );
+          }
+          return args;
+        },
+      ],
+      beforeValidate: [
+        ...beforeValidate,
+        ({ data, operation, originalDoc, req }) => {
+          const nextData = data ?? {};
+          if (operation === "create") {
+            if (nextData.type_id === undefined) nextData.type_id = generateTypeId(prefix);
+            if (!isTypeId(nextData.type_id, prefix)) {
+              throw new APIError(
+                `Collection "${collection.slug}" requires a valid TypeID with prefix "${prefix}".`,
+                400,
+                null,
+                true,
+              );
+            }
+            return nextData;
+          }
+
+          // Payload Admin may resubmit a read-only field on update. Validate it
+          // against originalDoc here, where the established identity is known.
+          const current = originalDoc?.type_id;
+          if (req.context.isRestoringVersion) {
+            nextData.type_id = current ?? generateTypeId(prefix);
+          } else if (current !== undefined) {
+            if (nextData.type_id !== undefined && nextData.type_id !== current) {
+              throw new APIError(
+                "TypeID values are immutable after document creation.",
+                400,
+                null,
+                true,
+              );
+            }
+            nextData.type_id = current;
+          } else if (nextData.type_id === undefined) {
+            nextData.type_id = generateTypeId(prefix);
+          }
+          return nextData;
         },
       ],
     },
@@ -549,8 +1056,12 @@ export function typeId(options: TypeIdOptions = {}): Plugin {
     if (typeof options !== "object" || options === null || Array.isArray(options)) {
       throw new TypeError("TypeID options must be an object.");
     }
-    if (Object.keys(options).some((key) => key !== "collections")) {
-      throw new TypeError('TypeID options only support "collections".');
+    if (Object.keys(options).some((key) => key !== "collections" && key !== "strategy")) {
+      throw new TypeError('TypeID options only support "strategy" and "collections".');
+    }
+    const strategy = options.strategy ?? "primary";
+    if (strategy !== "primary" && strategy !== "secondary") {
+      throw new TypeError('TypeID strategy must be either "primary" or "secondary".');
     }
     if ((config.plugins?.filter(({ slug }) => slug === "payload-typeid").length ?? 0) > 1) {
       throw new TypeError("Register typeId() only once in the Payload plugins array.");
@@ -624,23 +1135,153 @@ export function typeId(options: TypeIdOptions = {}): Plugin {
       }
       prefixes.set(prefix, collection.slug);
 
-      if (hasCustomID(collection.fields)) {
+      const fieldName = strategy === "primary" ? "id" : "type_id";
+      if (hasCollectionField(collection.fields, fieldName)) {
         throw new TypeError(
-          `Collection "${collection.slug}" already has a collection-level field named "id". Set custom.typeId = false or rename that field before enabling TypeID.`,
+          strategy === "primary"
+            ? `Collection "${collection.slug}" already has a collection-level field named "id". Set custom.typeId = false or rename that field before enabling TypeIDs.`
+            : `Collection "${collection.slug}" already has a field named "type_id". Set custom.typeId = false or rename that field before enabling the secondary TypeID strategy.`,
         );
       }
-      replacements.set(collection.slug, withIDOwnership(collection, prefix));
-      guards.push({ slug: collection.slug, prefix });
+      replacements.set(
+        collection.slug,
+        strategy === "primary"
+          ? withIDOwnership(collection, prefix)
+          : withSecondaryIdentity(collection, prefix),
+      );
+      guards.push({ slug: collection.slug, prefix, versioned: Boolean(collection.versions) });
     }
 
     const onInit = config.onInit;
+    const database = config.db;
+    const databaseInit = database?.init;
+    const db =
+      strategy === "secondary" && guards.length > 0 && databaseInit
+        ? {
+            ...database,
+            init: (args: Parameters<typeof databaseInit>[0]) => {
+              const adapter = databaseInit.call(database, args);
+              if (
+                strategy === "secondary" &&
+                adapter.name === "postgres" &&
+                !adaptersWithSecondarySchemaHooks.has(adapter)
+              ) {
+                adaptersWithSecondarySchemaHooks.add(adapter);
+                // Payload suppresses NOT NULL for fields with conditional Admin visibility. Keep
+                // type_id hidden on create while making the database schema reflect the required
+                // identity contract. These are the adapter's public beforeSchemaInit and raw-table
+                // schema extension points, so migrations and schema push see the same invariant.
+                const postgres = adapter as unknown as {
+                  beforeSchemaInit: Array<
+                    (args: {
+                      adapter: {
+                        rawTables?: Record<
+                          string,
+                          { columns: Record<string, { notNull?: boolean }> }
+                        >;
+                        tableNameMap?: Map<string, string>;
+                        versionsSuffix?: string;
+                      };
+                      schema: Record<string, unknown>;
+                    }) => Record<string, unknown>
+                  >;
+                  afterSchemaInit: Array<
+                    (args: {
+                      adapter: {
+                        rawTables?: Record<
+                          string,
+                          { columns: Record<string, { notNull?: boolean }> }
+                        >;
+                        tableNameMap?: Map<string, string>;
+                        versionsSuffix?: string;
+                      };
+                      schema: {
+                        tables: Record<string, Record<string, { notNull?: boolean }>>;
+                      };
+                    }) => Record<string, unknown>
+                  >;
+                };
+                // Adapter options may be reused across initialization calls. Copy their hook arrays
+                // before appending so consumer-owned configuration is not mutated and repeated init
+                // calls register this plugin's hooks only once per adapter instance.
+                postgres.beforeSchemaInit = [...postgres.beforeSchemaInit];
+                postgres.afterSchemaInit = [...postgres.afterSchemaInit];
+                postgres.beforeSchemaInit.push(({ adapter: schemaAdapter, schema }) => {
+                  for (const { slug, versioned } of guards) {
+                    const defaultTable = tableNameForSlug(slug);
+                    const table = schemaAdapter.tableNameMap?.get(defaultTable) ?? defaultTable;
+                    const documentColumn = schemaAdapter.rawTables?.[table]?.columns.type_id;
+                    // Payload 3.1.x builds Drizzle tables directly and does not expose rawTables.
+                    // Its public afterSchemaInit hook below applies the same invariant to the
+                    // completed schema. Newer adapters expose rawTables before table generation.
+                    if (!schemaAdapter.rawTables) continue;
+                    if (!documentColumn) {
+                      throw new TypeError(
+                        `payload-typeid: cannot require secondary field "type_id" in the generated PostgreSQL schema for collection "${slug}" (table "${table}").`,
+                      );
+                    }
+                    documentColumn.notNull = true;
+
+                    if (versioned) {
+                      const defaultVersionTable = `_${defaultTable}${schemaAdapter.versionsSuffix ?? "_v"}`;
+                      const versionTable =
+                        schemaAdapter.tableNameMap?.get(defaultVersionTable) ?? defaultVersionTable;
+                      const versionColumn =
+                        schemaAdapter.rawTables?.[versionTable]?.columns.version_type_id;
+                      if (!versionColumn) {
+                        throw new TypeError(
+                          `payload-typeid: cannot require secondary field "version_type_id" in the generated PostgreSQL schema for versioned collection "${slug}" (table "${versionTable}").`,
+                        );
+                      }
+                      versionColumn.notNull = true;
+                    }
+                  }
+                  return schema;
+                });
+                postgres.afterSchemaInit.push(({ adapter: schemaAdapter, schema }) => {
+                  if (schemaAdapter.rawTables) return schema;
+                  for (const { slug, versioned } of guards) {
+                    const defaultTable = tableNameForSlug(slug);
+                    const table = schemaAdapter.tableNameMap?.get(defaultTable) ?? defaultTable;
+                    const documentColumn = schema.tables[table]?.type_id;
+                    if (!documentColumn) {
+                      throw new TypeError(
+                        `payload-typeid: cannot require secondary field "type_id" in the completed PostgreSQL schema for collection "${slug}" (table "${table}").`,
+                      );
+                    }
+                    documentColumn.notNull = true;
+
+                    if (versioned) {
+                      const defaultVersionTable = `_${defaultTable}${schemaAdapter.versionsSuffix ?? "_v"}`;
+                      const versionTable =
+                        schemaAdapter.tableNameMap?.get(defaultVersionTable) ?? defaultVersionTable;
+                      const versionColumn = schema.tables[versionTable]?.version_type_id;
+                      if (!versionColumn) {
+                        throw new TypeError(
+                          `payload-typeid: cannot require secondary field "version_type_id" in the completed PostgreSQL schema for versioned collection "${slug}" (table "${versionTable}").`,
+                        );
+                      }
+                      versionColumn.notNull = true;
+                    }
+                  }
+                  return schema;
+                });
+              }
+              return adapter;
+            },
+          }
+        : database;
     return {
       ...config,
+      db,
       collections: collections.map((collection) => replacements.get(collection.slug) ?? collection),
-      // Database guards run after Payload has created its tables, so the CHECK and triggers apply to them.
       onInit: async (payload) => {
         await onInit?.(payload);
-        await installTypeIdDatabaseGuards(payload, guards);
+        if (strategy === "primary") {
+          await installTypeIdDatabaseGuards(payload, guards);
+        } else {
+          await installSecondaryTypeIdDatabaseGuards(payload, guards);
+        }
       },
     };
   };

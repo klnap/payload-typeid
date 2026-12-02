@@ -1,0 +1,22 @@
+{
+  "workspaces": {
+    ".": {
+      "entry": [
+        "src/index.ts",
+        "migrations/backfill-secondary.mjs",
+        "scripts/**/*.mjs",
+        "tests/**/*.ts",
+        "tests/fixtures/native-migrations/verify.mjs",
+        "tests/fixtures/typeid-invalid.yml",
+        "tests/fixtures/typeid-valid.json"
+      ],
+      "project": ["src/**/*.ts", "scripts/**/*.mjs", "tests/**/*.ts", "tests/fixtures/**/*"],
+      "ignoreDependencies": ["npm"]
+    },
+    "example/payload": {
+      "entry": ["src/**/*.{ts,tsx}", "scripts/**/*.ts"],
+      "project": ["src/**/*.{ts,tsx}", "scripts/**/*.ts"]
+    }
+  },
+  "ignoreUnresolved": ["../src/payload.config.ts"]
+}

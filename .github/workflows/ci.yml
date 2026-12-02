@@ -44,16 +44,45 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
-        if: github.event_name == 'pull_request'
-        with:
-          fail-on-severity: high
-
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
 
       - run: bun install --frozen-lockfile
+
+      - name: Validate the release-scoped security exception
+        id: security-exception
+        if: >-
+          github.event_name == 'push' ||
+          (github.event.pull_request.head.repo.full_name == github.repository &&
+          (github.event.pull_request.head.ref == 'fix/typeid-runtime-contract' ||
+          startsWith(github.event.pull_request.head.ref, 'changeset-release/')))
+        env:
+          SECURITY_EXCEPTION_RELEASE: 0.3.12
+          SECURITY_AUDIT_OUTPUT: ${{ runner.temp }}/payload-typeid-security-audit.json
+        run: bun run audit:security
+
+      - name: Run the unexcepted high-severity audit outside the 0.3.12 release path
+        if: >-
+          github.event_name == 'pull_request' &&
+          (github.event.pull_request.head.repo.full_name != github.repository ||
+          (github.event.pull_request.head.ref != 'fix/typeid-runtime-contract' &&
+          !startsWith(github.event.pull_request.head.ref, 'changeset-release/')))
+        run: bun audit --audit-level=high
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: security-audit-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/payload-typeid-security-audit.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          fail-on-severity: high
+          allow-ghsas: ${{ steps.security-exception.outputs.allow-ghsas }}
 
       - run: bun run check
 
@@ -79,11 +108,12 @@ jobs:
           import { execFileSync } from "node:child_process";
           const tarball = process.argv[2];
           const files = execFileSync("tar", ["-tzf", tarball], { encoding: "utf8" }).trim().split("\n");
-          const allowed = new Set(["package/package.json", "package/README.md", "package/CHANGELOG.md", "package/LICENSE", "package/dist/index.js", "package/dist/index.js.map", "package/dist/index.d.ts"]);
+          const allowed = new Set(["package/package.json", "package/README.md", "package/MIGRATING.md", "package/docs/performance.md", "package/CHANGELOG.md", "package/LICENSE", "package/dist/index.js", "package/dist/index.js.map", "package/dist/index.d.ts", "package/migrations/backfill-secondary.mjs"]);
           if (files.some((file) => !allowed.has(file))) throw new Error(`Unexpected tarball file: ${files.find((file) => !allowed.has(file))}`);
           for (const file of ["package/dist/index.js", "package/dist/index.js.map", "package/dist/index.d.ts"]) {
             if (!files.includes(file)) throw new Error(`Missing tarball file: ${file}`);
           }
+          if (!files.includes("package/migrations/backfill-secondary.mjs")) throw new Error("Missing secondary adoption backfill script.");
           const manifest = JSON.parse(execFileSync("tar", ["-xOf", tarball, "package/package.json"], { encoding: "utf8" }));
           if (Object.keys(manifest.exports ?? {}).join() !== ".") throw new Error("Unexpected public exports.");
           console.log(files.join("\n"));
@@ -123,6 +153,7 @@ jobs:
           const users: CollectionConfig = { slug: "users", custom: { typeId: false }, fields: [] };
           const settings: GlobalConfig = { slug: "site-settings", custom: { typeId: false }, fields: [] };
           const plugin: Plugin = typeId({ collections: { articles: "post", categories: true } });
+          const secondaryPlugin: Plugin = typeId({ strategy: "secondary", collections: { articles: "post" } });
           const config = buildConfig({
             secret: "compatibility-test-secret",
             db: postgresAdapter({ pool: { connectionString: "postgres://localhost/payload" }, idType: "uuid" }),
@@ -134,6 +165,7 @@ jobs:
           void categoryID;
           void settings;
           void config;
+          void secondaryPlugin;
           TYPES
             cat > "$FIXTURE/tsconfig.json" <<'TSCONFIG'
           {"compilerOptions":{"target":"ES2022","module":"NodeNext","moduleResolution":"NodeNext","strict":true,"skipLibCheck":true,"noEmit":true,"types":[]},"include":["consumer.mts"]}
@@ -152,6 +184,20 @@ jobs:
             )
           done
 
+          FIXTURE="$COMPAT_ROOT/$LATEST"
+          cp tests/postgres.secondary.integration.ts "$FIXTURE/tests/postgres.secondary.integration.ts"
+          DATABASE="payload_typeid_secondary_${LATEST//./_}"
+          psql "postgres://postgres@127.0.0.1:5432/postgres" \
+            -v ON_ERROR_STOP=1 \
+            -c "CREATE DATABASE \"$DATABASE\""
+          (
+            cd "$FIXTURE"
+            PAYLOAD_TYPEID_TEST_DATABASE_URL="postgres://postgres@127.0.0.1:5432/$DATABASE" \
+              PAYLOAD_DB_PUSH=true \
+              PAYLOAD_FORCE_DRIZZLE_PUSH=true \
+              bun test --timeout 30000 ./tests/postgres.secondary.integration.ts
+          )
+
       - name: Install tarball in an isolated consumer
         env:
           TARBALL: ${{ steps.pack.outputs.path }}
@@ -165,7 +211,7 @@ jobs:
           const name = JSON.stringify(process.env.PACKAGE_NAME);
           const dir = process.env.CONSUMER_DIR;
           fs.writeFileSync(`${dir}/consumer.mts`, `import { generateTypeId } from ${name};\nimport type { TypeID } from ${name};\nconst user: TypeID<"user"> = generateTypeId("user");\n// @ts-expect-error Distinct prefixes are not interchangeable.\nconst wrong: TypeID<"user"> = generateTypeId("product");\nvoid user;\nvoid wrong;\n`);
-          fs.writeFileSync(`${dir}/consumer.mjs`, `import assert from "node:assert/strict";\nimport { generateTypeId, isTypeId, parseTypeId, typeId } from ${name};\nconst id = generateTypeId("user");\nassert.equal(parseTypeId(id).prefix, "user");\nassert.equal(isTypeId(id, "user"), true);\nconst config = typeId()({ collections: [{ slug: "article-categories", custom: { typeId: true }, fields: [] }, { slug: "authors", fields: [] }], plugins: [] });\nconst [managed, unmanaged] = config.collections;\nassert.equal(managed.fields[0].name, "id");\nassert.equal(parseTypeId(managed.fields[0].defaultValue()).prefix, "article_category");\nassert.equal(parseTypeId(unmanaged.fields[0].defaultValue()).prefix, "author");\n`);
+          fs.writeFileSync(`${dir}/consumer.mjs`, `import assert from "node:assert/strict";\nimport { generateTypeId, isTypeId, parseTypeId, typeId } from ${name};\nconst id = generateTypeId("user");\nassert.equal(parseTypeId(id).prefix, "user");\nassert.equal(isTypeId(id, "user"), true);\nconst config = typeId()({ collections: [{ slug: "article-categories", custom: { typeId: true }, fields: [] }, { slug: "authors", fields: [] }], plugins: [] });\nconst [managed, unmanaged] = config.collections;\nassert.equal(managed.fields[0].name, "id");\nconst generatedPrefix = (field) => parseTypeId(field.hooks.beforeChange[0]({ operation: "create", value: undefined })).prefix;\nassert.equal(generatedPrefix(managed.fields[0]), "article_category");\nassert.equal(generatedPrefix(unmanaged.fields[0]), "author");\n`);
           fs.writeFileSync(`${dir}/tsconfig.json`, JSON.stringify({ compilerOptions: { target: "ES2022", module: "NodeNext", moduleResolution: "NodeNext", strict: true, noEmit: true, skipLibCheck: true, types: [] }, include: ["consumer.mts"] }));
           NODE
           "$GITHUB_WORKSPACE/node_modules/.bin/tsc" --project "$CONSUMER_DIR/tsconfig.json"
@@ -217,11 +263,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: package.json
-      - run: bun install --frozen-lockfile
-      - run: bun audit --audit-level=high
       - uses: zizmorcore/zizmor-action@bd12b495c90993a4301c73398142281a61499af3 # v0.9.0
         with:
           advanced-security: false

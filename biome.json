@@ -12,6 +12,7 @@
       "!**/node_modules",
       "!**/dist",
       "!**/coverage",
+      "!**/security/audit-results",
       "!**/bun.lock",
       "!**/.changeset/*.md"
     ]

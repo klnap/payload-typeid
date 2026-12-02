@@ -6,3 +6,14 @@ coverage/
 *.tgz
 .env*
 .DS_Store
+.dist-development/
+example/**/node_modules/
+example/**/.next/
+example/**/data/
+example/**/.env
+example/**/.env.local
+!example/**/.env.example
+example/payload/src/payload-types.ts
+example/payload/src/app/(payload)/admin/importMap.js
+example/payload/next-env.d.ts
+example/payload/tsconfig.tsbuildinfo

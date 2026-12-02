@@ -90,6 +90,23 @@ try {
   }
 
   if (process.exitCode === undefined) {
+    if (!started) {
+      let url;
+      try {
+        url = new URL(process.env[config.envVar]);
+      } catch {
+        throw new TypeError(`${config.envVar} must be a PostgreSQL URL for a disposable database.`);
+      }
+      if (
+        !new Set(["postgres:", "postgresql:"]).has(url.protocol) ||
+        !new Set(["localhost", "127.0.0.1", "::1", "[::1]"]).has(url.hostname) ||
+        !/^payload_typeid_test_[a-z0-9_]+$/.test(decodeURIComponent(url.pathname.slice(1)))
+      ) {
+        throw new TypeError(
+          `${config.envVar} must use loopback and a uniquely named payload_typeid_test_* database; refusing to run destructive integration tests against another database.`,
+        );
+      }
+    }
     const result = spawnSync(command, args, { stdio: "inherit", env: process.env });
     process.exitCode = result.status ?? 1;
   }
