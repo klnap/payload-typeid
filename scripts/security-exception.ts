@@ -75,14 +75,40 @@ type Inventory = {
 const root = resolve(import.meta.dir, "..");
 const dayMs = 24 * 60 * 60 * 1000;
 const highSeverity = "high";
-const approvedAtUtc = "2026-12-02T21:38:07.900Z";
-const expiresAtUtc = "2026-12-16T21:38:07.900Z";
-const approvedChangesetSha256 = "82e86e859465e67f058b924c8ff79ab194c1f23fef4b2c999335ed3c3448b0e3";
-const approvedAuditSha256 = "cd03fcb8d4b854be4266b3e0917d9737131e089b98fd78297bd5307cd04ae773";
-const approvedInventorySha256 = "26820ff0cc931cf3af052bb5f9f5e1aa6b99200ecdbfec2e13ae140f4a123de8";
-const approvedLockSha256 = "f8c785b53ab501345535c21ac8bc3cc70d45b80eb3e23c4476bdf4bff67fae70";
-const approvalStatement =
-  "Maintainer authorization was provided in the release request dated 2026-12-02; merge is governed by repository branch protection.";
+const approvedPolicies = {
+  "0.3.12": {
+    sourceVersion: "0.3.11",
+    approvedAt: "2026-12-02T21:38:07.900Z",
+    expiresAt: "2026-12-16T21:38:07.900Z",
+    authorizationRecord:
+      "Maintainer authorization was provided in the release request dated 2026-12-02; merge is governed by repository branch protection.",
+    changesetPath: ".changeset/quiet-rivers-typeid.md",
+    changesetSha256: "82e86e859465e67f058b924c8ff79ab194c1f23fef4b2c999335ed3c3448b0e3",
+    auditPath: "security/audit-results/0.3.12-bun-audit.json",
+    rawStderrPath: "security/audit-results/0.3.12-bun-audit.stderr",
+    rawExitCodePath: "security/audit-results/0.3.12-bun-audit.exit-code",
+    inventoryPath: "artifacts/dependency-advisories-0.3.12.json",
+    auditSha256: "cd03fcb8d4b854be4266b3e0917d9737131e089b98fd78297bd5307cd04ae773",
+    inventorySha256: "26820ff0cc931cf3af052bb5f9f5e1aa6b99200ecdbfec2e13ae140f4a123de8",
+    lockSha256: "f8c785b53ab501345535c21ac8bc3cc70d45b80eb3e23c4476bdf4bff67fae70",
+  },
+  "0.3.13": {
+    sourceVersion: "0.3.12",
+    approvedAt: "2026-12-02T22:49:02.000Z",
+    expiresAt: "2026-12-16T21:38:07.900Z",
+    authorizationRecord:
+      "The maintainer authorized a separate, release-specific exception for 0.3.13 in the release request dated 2026-12-02. It expires no later than 2026-12-16T21:38:07.900Z; merge remains subject to repository branch protection.",
+    changesetPath: ".changeset/small-horses-read.md",
+    changesetSha256: "18be14dbbbcd23e4a76e2a3a409f996bf89e9a8806cf935d03e0a99aba8e8038",
+    auditPath: "security/audit-results/0.3.13-final-live.json",
+    rawStderrPath: "security/audit-results/0.3.13-final-live.stderr",
+    rawExitCodePath: "security/audit-results/0.3.13-final-live.exit-code",
+    inventoryPath: "artifacts/dependency-advisories-0.3.13.json",
+    auditSha256: "cd03fcb8d4b854be4266b3e0917d9737131e089b98fd78297bd5307cd04ae773",
+    inventorySha256: "c6a25f8f367938dfbdae8031bed7b1d98fcdec7f3f0eff5ae086e016887d70f4",
+    lockSha256: "f8c785b53ab501345535c21ac8bc3cc70d45b80eb3e23c4476bdf4bff67fae70",
+  },
+} as const;
 const approvedHighAdvisoryIds = [
   "GHSA-25mm-r35j-6hgm",
   "GHSA-3wwj-8j6r-q339",
@@ -207,6 +233,7 @@ export const validateSecurityException = (args: {
     inventoryRaw,
     lockRaw,
   } = args;
+  const policy = approvedPolicies[exception.releaseVersion as keyof typeof approvedPolicies];
   if (process.env.SECURITY_EXCEPTION_RELEASE !== exception.releaseVersion) {
     throw new Error("The security exception is not enabled for this workflow release");
   }
@@ -215,7 +242,8 @@ export const validateSecurityException = (args: {
     exception.package !== "@klnap/payload-typeid" ||
     packageManifest.name !== exception.package ||
     ![exception.sourceVersion, exception.releaseVersion].includes(packageManifest.version) ||
-    exception.releaseVersion !== "0.3.12"
+    !policy ||
+    exception.sourceVersion !== policy.sourceVersion
   ) {
     throw new Error("The exception package or release scope does not match the candidate");
   }
@@ -230,12 +258,12 @@ export const validateSecurityException = (args: {
     exception.maxValidityDays !== 14 ||
     expiresAt <= approvedAt ||
     expiresAt - approvedAt > exception.maxValidityDays * dayMs ||
-    exception.approvedAt !== approvedAtUtc ||
-    exception.expiresAt !== expiresAtUtc
+    exception.approvedAt !== policy.approvedAt ||
+    exception.expiresAt !== policy.expiresAt
   ) {
     throw new Error("The security exception is expired or has an invalid validity window");
   }
-  if (exception.authorizationRecord !== approvalStatement) {
+  if (exception.authorizationRecord !== policy.authorizationRecord) {
     throw new Error("The security exception authorization record changed");
   }
 
@@ -243,9 +271,9 @@ export const validateSecurityException = (args: {
   if (packageManifest.version === exception.sourceVersion) {
     if (
       !changeset ||
-      sha256(changeset) !== approvedChangesetSha256 ||
-      exception.changeset.sha256 !== approvedChangesetSha256 ||
-      exception.changeset.path !== ".changeset/quiet-rivers-typeid.md" ||
+      sha256(changeset) !== policy.changesetSha256 ||
+      exception.changeset.sha256 !== policy.changesetSha256 ||
+      exception.changeset.path !== policy.changesetPath ||
       exception.changeset.package !== exception.package ||
       exception.changeset.bump !== "patch" ||
       exception.changeset.proposedVersion !== exception.releaseVersion ||
@@ -266,9 +294,12 @@ export const validateSecurityException = (args: {
     exception.auditBaseline.command !== "bun audit --json" ||
     exception.auditBaseline.exitCode !== 1 ||
     !exception.auditBaseline.compareAllFindingsExactly ||
-    exception.auditBaseline.rawReportSha256 !== approvedAuditSha256 ||
-    exception.auditBaseline.inventorySha256 !== approvedInventorySha256 ||
-    exception.auditBaseline.lockSha256 !== approvedLockSha256 ||
+    exception.auditBaseline.path !== policy.auditPath ||
+    exception.auditBaseline.rawStderrPath !== policy.rawStderrPath ||
+    exception.auditBaseline.rawExitCodePath !== policy.rawExitCodePath ||
+    exception.auditBaseline.rawReportSha256 !== policy.auditSha256 ||
+    exception.auditBaseline.inventorySha256 !== policy.inventorySha256 ||
+    exception.auditBaseline.lockSha256 !== policy.lockSha256 ||
     sha256(baselineRaw) !== exception.auditBaseline.rawReportSha256 ||
     sha256(inventoryRaw) !== exception.auditBaseline.inventorySha256 ||
     rawStderr !== "" ||
@@ -432,8 +463,8 @@ export const validateSecurityException = (args: {
 };
 
 const run = (): void => {
-  const exceptionPath = resolve(root, "security/exceptions/0.3.12.json");
-  if (!existsSync(exceptionPath)) {
+  const release = process.env.SECURITY_EXCEPTION_RELEASE;
+  if (release === undefined) {
     const audit = spawnSync("bun", ["audit", "--audit-level=high"], {
       cwd: root,
       encoding: "utf8",
@@ -448,15 +479,19 @@ const run = (): void => {
     );
     return;
   }
+  if (!Object.hasOwn(approvedPolicies, release)) {
+    throw new Error(`No security exception is authorized for release ${release}`);
+  }
+  const exceptionPath = resolve(root, `security/exceptions/${release}.json`);
+  if (!existsSync(exceptionPath)) {
+    throw new Error(`The authorized security exception for ${release} is missing`);
+  }
 
   const exception = readJSON<SecurityException>(exceptionPath);
-  const inventory = readJSON<Inventory>(
-    resolve(root, "artifacts/dependency-advisories-0.3.12.json"),
-  );
-  const inventoryRaw = readFileSync(
-    resolve(root, "artifacts/dependency-advisories-0.3.12.json"),
-    "utf8",
-  );
+  const policy = approvedPolicies[release as keyof typeof approvedPolicies];
+  const inventoryPath = resolve(root, policy.inventoryPath);
+  const inventory = readJSON<Inventory>(inventoryPath);
+  const inventoryRaw = readFileSync(inventoryPath, "utf8");
   const packageManifest = readJSON<{
     name: string;
     version: string;
