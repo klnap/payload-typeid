@@ -1,7 +1,7 @@
 {
   "name": "@klnap/payload-typeid",
   "version": "0.3.11",
-  "description": "Type-prefixed UUIDv7 primary keys for Payload CMS.",
+  "description": "TypeID identifiers for Payload CMS, as primary IDs or secondary semantic identity.",
   "type": "module",
   "private": false,
   "sideEffects": false,
@@ -16,7 +16,10 @@
     "dist/index.js",
     "dist/index.js.map",
     "dist/index.d.ts",
+    "migrations/backfill-secondary.mjs",
     "README.md",
+    "MIGRATING.md",
+    "docs/performance.md",
     "CHANGELOG.md",
     "LICENSE"
   ],
@@ -50,13 +53,19 @@
     "format:write": "biome format --write .",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "bun test",
-    "test:postgres": "PAYLOAD_DB_PUSH=true PAYLOAD_FORCE_DRIZZLE_PUSH=true bun scripts/with-ephemeral-postgres.mjs scripts/ephemeral-postgres.config.mjs -- bun test --timeout 30000 ./tests/postgres.integration.ts ./tests/postgres.schema.integration.ts",
+    "audit:security": "bun scripts/security-exception.ts",
+    "test:postgres": "PAYLOAD_DB_PUSH=true PAYLOAD_FORCE_DRIZZLE_PUSH=true bun scripts/with-ephemeral-postgres.mjs scripts/ephemeral-postgres.config.mjs -- bun test --timeout 30000 --max-concurrency 1 ./tests/postgres.integration.ts ./tests/postgres.schema.integration.ts ./tests/postgres.secondary.integration.ts",
     "verify:package": "publint --strict && attw --profile esm-only --pack .",
     "check": "bun run format && bun run lint && bun run typecheck && bun run build && bun test && bun run verify:package",
     "prepublishOnly": "node -e \"if (require('./package.json').private) throw new Error('This package is private and cannot be published')\"",
     "changeset": "changeset",
     "changeset:version": "changeset version",
-    "changeset:version-check": "bun run changeset:version && bunx biome format --write CHANGELOG.md && bun run check"
+    "changeset:version-check": "bun run changeset:version && bunx biome format --write CHANGELOG.md && bun run check",
+    "dev": "bun scripts/dev.ts",
+    "dev:package": "bun scripts/watch.ts",
+    "seed": "cd example/payload && bun run seed",
+    "db:up": "docker compose -f example/compose.yaml up -d --wait",
+    "db:down": "docker compose -f example/compose.yaml down"
   },
   "peerDependencies": {
     "payload": "^3.1.1"
@@ -67,9 +76,15 @@
     "@changesets/cli": "3.0.3",
     "@payloadcms/db-postgres": "3.94.2",
     "@types/bun": "1.4.5",
+    "@types/pg": "8.20.0",
     "npm": "12.2.3",
     "payload": "3.94.2",
+    "pg": "8.20.0",
     "publint": "0.3.25",
     "typescript": "7.0.2"
-  }
+  },
+  "workspaces": [
+    ".",
+    "example/payload"
+  ]
 }

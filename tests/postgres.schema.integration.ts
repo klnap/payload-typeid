@@ -1,27 +1,32 @@
 import { afterAll, expect, test } from "bun:test";
 import { randomBytes } from "node:crypto";
 import { postgresAdapter } from "@payloadcms/db-postgres";
-import { buildConfig, type CollectionConfig, getPayload } from "payload";
+import { buildConfig, type CollectionConfig, type Config, getPayload, type Payload } from "payload";
 import { Client } from "pg";
-import { typeId } from "@klnap/payload-typeid";
+import { isTypeId, typeId } from "@klnap/payload-typeid";
 
-const baseUrl = process.env.PAYLOAD_TYPEID_TEST_DATABASE_URL;
-if (!baseUrl) {
-  throw new Error(
-    "PAYLOAD_TYPEID_TEST_DATABASE_URL must point to a disposable PostgreSQL database.",
-  );
+function getDatabaseUrl(): string {
+  const value = process.env.PAYLOAD_TYPEID_TEST_DATABASE_URL;
+  if (!value) {
+    throw new Error(
+      "PAYLOAD_TYPEID_TEST_DATABASE_URL must point to a disposable PostgreSQL database.",
+    );
+  }
+  return value;
 }
+
+const databaseUrl = getDatabaseUrl();
 
 const suffix = randomBytes(4).toString("hex");
 const role = `typeid_rt_${suffix}`;
 const schema = `cms_${suffix}`;
 const databases: string[] = [];
 
-const adminUrl = new URL(baseUrl);
+const adminUrl = new URL(databaseUrl);
 adminUrl.pathname = "/postgres";
 
 function urlFor(database: string, user?: { name: string; password: string }): string {
-  const url = new URL(baseUrl!);
+  const url = new URL(databaseUrl);
   url.pathname = `/${database}`;
   if (user) {
     url.username = user.name;
@@ -79,6 +84,61 @@ function makeConfig(options: {
       pool: { connectionString: options.url },
     }),
     plugins: [typeId()],
+  });
+}
+
+const guardConfig = typeId()({
+  collections: [{ slug: "articles", fields: [] }],
+  globals: [],
+  plugins: [],
+} as unknown as Config) as Config;
+
+const serialGuardConfig = typeId()({
+  collections: [{ slug: "articles", fields: [] }],
+  globals: [],
+  plugins: [],
+} as unknown as Config) as Config;
+
+const noGuardConfig = typeId({ collections: { articles: false } })({
+  collections: [{ slug: "articles", fields: [] }],
+  globals: [],
+  plugins: [],
+} as unknown as Config) as Config;
+
+async function validateGuardSchema(client: Client, schemaName?: string) {
+  await guardConfig.onInit?.({
+    db: { name: "postgres", idType: "uuid", pool: client, schemaName },
+    logger: { warn: () => undefined },
+  } as unknown as Payload);
+}
+
+async function freshGuardDatabase(name: string) {
+  const database = await freshDatabase(name);
+  await withClient(urlFor(database), (client) =>
+    client.query("CREATE TABLE public.articles (id varchar PRIMARY KEY)"),
+  );
+  await withClient(urlFor(database), (client) => validateGuardSchema(client));
+  return database;
+}
+
+async function expectGuardSchemaFailure(name: string, mutation: string, expected: RegExp) {
+  const database = await freshGuardDatabase(name);
+  await withClient(urlFor(database), async (client) => {
+    await client.query(mutation);
+    const snapshot = () =>
+      client.query(
+        `SELECT
+           (SELECT pg_get_constraintdef(c.oid) || ':' || c.convalidated::text
+              FROM pg_constraint c WHERE c.conname = 'payload_typeid_articles_id_check') AS constraint_state,
+           (SELECT pg_get_triggerdef(t.oid) || ':' || t.tgenabled::text || ':' || t.tgfoid::regprocedure::text
+              FROM pg_trigger t WHERE t.tgname = 'payload_typeid_articles_guard') AS trigger_state,
+           (SELECT p.prosrc FROM pg_proc p WHERE p.oid = to_regprocedure('payload_typeid_encode(text)')) AS function_state,
+           (SELECT format_type(a.atttypid, a.atttypmod) FROM pg_attribute a
+             WHERE a.attrelid = 'public.articles'::regclass AND a.attname = 'id') AS id_type`,
+      );
+    const before = await snapshot();
+    await expect(validateGuardSchema(client)).rejects.toThrow(expected);
+    expect(await snapshot()).toEqual(before);
   });
 }
 
@@ -156,6 +216,160 @@ test("guards target the configured schema, not a same-named table in public", as
     await closePayload(payload);
   }
 }, 120_000);
+
+test("database initialization rejects a disabled TypeID trigger", async () => {
+  const database = await freshGuardDatabase("disabled-trigger");
+  await withClient(urlFor(database), (client) =>
+    client.query('ALTER TABLE public.articles DISABLE TRIGGER "payload_typeid_articles_guard"'),
+  );
+
+  await expect(
+    withClient(urlFor(database), (client) => validateGuardSchema(client)),
+  ).rejects.toThrow(/trigger.*not active/i);
+  await withClient(urlFor(database), async (client) => {
+    const state = await client.query<{ tgenabled: string }>(
+      `SELECT tgenabled FROM pg_trigger WHERE tgname = 'payload_typeid_articles_guard'`,
+    );
+    expect(state.rows[0]?.tgenabled).toBe("D");
+    await client.query(
+      'ALTER TABLE public.articles ENABLE REPLICA TRIGGER "payload_typeid_articles_guard"',
+    );
+    await expect(validateGuardSchema(client)).rejects.toThrow(/trigger.*not active/i);
+    await client.query(
+      'ALTER TABLE public.articles ENABLE ALWAYS TRIGGER "payload_typeid_articles_guard"',
+    );
+    await validateGuardSchema(client);
+  });
+});
+
+test("PostgreSQL requires idType uuid before inspecting or changing the schema", async () => {
+  let queries = 0;
+  await expect(
+    serialGuardConfig.onInit?.({
+      db: {
+        idType: "serial",
+        name: "postgres",
+        pool: {
+          query: async () => {
+            queries++;
+            return { rows: [] };
+          },
+        },
+      },
+      logger: { warn: () => undefined },
+    } as unknown as Payload),
+  ).rejects.toThrow(/idType: "uuid"/);
+  expect(queries).toBe(0);
+});
+
+test("PostgreSQL ID strategy is irrelevant when no collection uses TypeIDs", async () => {
+  let queries = 0;
+  await noGuardConfig.onInit?.({
+    db: {
+      idType: "serial",
+      name: "postgres",
+      pool: {
+        query: async () => {
+          queries++;
+          return { rows: [] };
+        },
+      },
+    },
+    logger: { warn: () => undefined },
+  } as unknown as Payload);
+  expect(queries).toBe(0);
+});
+
+test("database initialization rejects a trigger wired to the wrong function or event", async () => {
+  await expectGuardSchemaFailure(
+    "wrong-trigger-function",
+    `CREATE FUNCTION public.other_guard() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;
+     DROP TRIGGER payload_typeid_articles_guard ON public.articles;
+     CREATE TRIGGER payload_typeid_articles_guard BEFORE INSERT OR UPDATE ON public.articles FOR EACH ROW EXECUTE FUNCTION public.other_guard()`,
+    /trigger.*does not match/i,
+  );
+  await expectGuardSchemaFailure(
+    "wrong-trigger-event",
+    `DROP TRIGGER payload_typeid_articles_guard ON public.articles;
+     CREATE TRIGGER payload_typeid_articles_guard AFTER INSERT OR UPDATE ON public.articles FOR EACH ROW EXECUTE FUNCTION public.payload_typeid_guard('article')`,
+    /trigger.*does not match/i,
+  );
+});
+
+test("database initialization rejects altered or unvalidated constraints without replacing them", async () => {
+  await expectGuardSchemaFailure(
+    "wrong-constraint",
+    `ALTER TABLE public.articles DROP CONSTRAINT payload_typeid_articles_id_check;
+     ALTER TABLE public.articles ADD CONSTRAINT payload_typeid_articles_id_check CHECK (id <> '')`,
+    /constraint.*invalid/i,
+  );
+  await expectGuardSchemaFailure(
+    "not-valid-constraint",
+    `ALTER TABLE public.articles DROP CONSTRAINT payload_typeid_articles_id_check;
+     ALTER TABLE public.articles ADD CONSTRAINT payload_typeid_articles_id_check CHECK (id ~ '^article_[0-7][0-9a-hjkmnp-tv-z]{25}$') NOT VALID`,
+    /constraint.*invalid/i,
+  );
+});
+
+test("database initialization rejects altered functions and non-text ID columns", async () => {
+  await expectGuardSchemaFailure(
+    "wrong-function",
+    `CREATE OR REPLACE FUNCTION public.payload_typeid_encode(hex text) RETURNS text LANGUAGE plpgsql IMMUTABLE AS $$ BEGIN RETURN hex; END $$`,
+    /function.*differs in body/i,
+  );
+
+  const database = await freshGuardDatabase("wrong-id-type");
+  await withClient(urlFor(database), async (client) => {
+    await client.query("DROP TRIGGER payload_typeid_articles_guard ON public.articles");
+    await client.query(
+      "ALTER TABLE public.articles DROP CONSTRAINT payload_typeid_articles_id_check",
+    );
+    await client.query(
+      "ALTER TABLE public.articles ALTER COLUMN id TYPE integer USING NULL::integer",
+    );
+    await expect(validateGuardSchema(client)).rejects.toThrow(/column "id".*must be text/i);
+  });
+});
+
+test("database initialization installs missing guards without dropping existing objects", async () => {
+  const missingTriggerDatabase = await freshGuardDatabase("missing-trigger");
+  await withClient(urlFor(missingTriggerDatabase), async (client) => {
+    await client.query("DROP TRIGGER payload_typeid_articles_guard ON public.articles");
+    await validateGuardSchema(client);
+    const inserted = await client.query("INSERT INTO public.articles DEFAULT VALUES RETURNING id");
+    expect(isTypeId(String(inserted.rows[0]?.id), "article")).toBe(true);
+  });
+
+  const missingConstraintDatabase = await freshGuardDatabase("missing-constraint");
+  await withClient(urlFor(missingConstraintDatabase), async (client) => {
+    await client.query(
+      "ALTER TABLE public.articles DROP CONSTRAINT payload_typeid_articles_id_check",
+    );
+    await validateGuardSchema(client);
+    await expect(
+      client.query("INSERT INTO public.articles (id) VALUES ('not-a-typeid')"),
+    ).rejects.toThrow(/payload_typeid_articles_id_check/);
+  });
+});
+
+test("failed guard installation preserves the schema and existing rows", async () => {
+  const database = await freshGuardDatabase("failed-install");
+  await withClient(urlFor(database), async (client) => {
+    await client.query("DROP TRIGGER payload_typeid_articles_guard ON public.articles");
+    await client.query(
+      "ALTER TABLE public.articles DROP CONSTRAINT payload_typeid_articles_id_check",
+    );
+    await client.query("INSERT INTO public.articles (id) VALUES ('legacy-invalid')");
+
+    await expect(validateGuardSchema(client)).rejects.toThrow(/check constraint/i);
+    expect(await guardCounts(client, "public", "articles")).toEqual({
+      constraints: 0,
+      triggers: 0,
+    });
+    const rows = await client.query<{ id: string }>("SELECT id FROM public.articles");
+    expect(rows.rows).toEqual([{ id: "legacy-invalid" }]);
+  });
+});
 
 test("a restricted runtime role starts without DDL when the guards are already current", async () => {
   const database = await freshDatabase("role");

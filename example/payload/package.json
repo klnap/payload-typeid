@@ -1,0 +1,29 @@
+{
+  "name": "payload-typeid-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --turbopack --hostname 127.0.0.1 --port ${TYPEID_PORT:-4300}",
+    "importmap": "PAYLOAD_CONFIG_PATH=src/payload.config.ts payload generate:importmap",
+    "types": "PAYLOAD_CONFIG_PATH=src/payload.config.ts payload generate:types",
+    "prepare:secondary": "bun scripts/prepare-secondary-playground.mjs",
+    "seed": "bun scripts/seed.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@klnap/payload-typeid": "workspace:*",
+    "@payloadcms/db-postgres": "3.94.2",
+    "@payloadcms/next": "3.94.2",
+    "@payloadcms/richtext-lexical": "3.94.2",
+    "payload": "3.94.2",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.10",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "typescript": "7.0.2"
+  }
+}

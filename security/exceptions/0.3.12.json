@@ -1,0 +1,347 @@
+{
+  "schemaVersion": 1,
+  "package": "@klnap/payload-typeid",
+  "sourceVersion": "0.3.11",
+  "releaseVersion": "0.3.12",
+  "approvedAt": "2026-12-02T21:38:07.900Z",
+  "expiresAt": "2026-12-16T21:38:07.900Z",
+  "maxValidityDays": 14,
+  "policy": "Temporary risk acceptance, not suppression or a claim that the dependencies are safe. Fail closed on expiry, any changed advisory, version, dependency path, lockfile, Changeset, or release scope. Remove immediately when compatible upstream remediation is available.",
+  "changeset": {
+    "path": ".changeset/quiet-rivers-typeid.md",
+    "sha256": "82e86e859465e67f058b924c8ff79ab194c1f23fef4b2c999335ed3c3448b0e3",
+    "package": "@klnap/payload-typeid",
+    "bump": "patch",
+    "proposedVersion": "0.3.12"
+  },
+  "auditBaseline": {
+    "path": "security/audit-results/0.3.12-bun-audit.json",
+    "rawStderrPath": "security/audit-results/0.3.12-bun-audit.stderr",
+    "rawExitCodePath": "security/audit-results/0.3.12-bun-audit.exit-code",
+    "command": "bun audit --json",
+    "exitCode": 1,
+    "uniqueAdvisories": 26,
+    "high": 21,
+    "moderate": 5,
+    "rawReportSha256": "cd03fcb8d4b854be4266b3e0917d9737131e089b98fd78297bd5307cd04ae773",
+    "inventorySha256": "26820ff0cc931cf3af052bb5f9f5e1aa6b99200ecdbfec2e13ae140f4a123de8",
+    "lockSha256": "f8c785b53ab501345535c21ac8bc3cc70d45b80eb3e23c4476bdf4bff67fae70",
+    "compareAllFindingsExactly": true
+  },
+  "exposure": {
+    "npmTar": "npm@12.2.3 is root development/release tooling. Its audit-resolved dependency paths include bundled tar@7.5.22 and lock-resolved bundled tar@7.5.23; 19 high advisories concern tar@7.x. The CI publication flow builds the archive from reviewed source, checks exact file allowlist and SHA-512 before publication, and later verifies registry integrity and provenance. This limits archive input but does not eliminate source/build supply-chain exposure. npm declares tar ^7.5.22; patched tar 8 is incompatible, so no override is applied.",
+    "happyDom": "happy-dom@20.14.6 is reached by the Payload 3.94.2 example/consumer dependency path @payloadcms/richtext-lexical@3.94.2 > @lexical/headless@0.50.0 > happy-dom@20.14.6. Plugin runtime has zero runtime dependencies and does not invoke Happy DOM. The inspected Payload HTML conversion accepts a caller-provided DOM constructor; @lexical/headless/dom explicitly exposes the Happy DOM path. SSRF exposure requires parsing attacker-controlled HTML through a DOM configuration with resource loading enabled; RCE requires enabling JavaScript execution and evaluating attacker-controlled content. Do not use this path on untrusted HTML, keep script evaluation disabled, and avoid external iframe/CSS resource loading. This remains a transitive consumer risk, not a package runtime vulnerability."
+  },
+  "advisories": [
+    {
+      "id": "GHSA-25mm-r35j-6hgm",
+      "package": "tar",
+      "severity": "high",
+      "lockfileVersion": "7.5.23",
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
+      "vulnerableRange": ">=7.5.22 <8.0.0",
+      "fixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ]
+    },
+    {
+      "id": "GHSA-3wwj-8j6r-q339",
+      "package": "tar",
+      "severity": "high",
+      "lockfileVersion": "7.5.23",
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
+      "vulnerableRange": ">=7.5.5 <8.0.0",
+      "fixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ]
+    },
+    {
+      "id": "GHSA-4pf9-5fpx-xmr6",
+      "package": "tar",
+      "severity": "high",
+      "lockfileVersion": "7.5.23",
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
+      "vulnerableRange": ">=7.5.5 <8.0.0",
+      "fixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ]
+    },
+    {
+      "id": "GHSA-6wwr-g865-f46r",
+      "package": "tar",
+      "severity": "high",
+      "lockfileVersion": "7.5.23",
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
+      "vulnerableRange": ">=7.5.22 <8.0.0",
+      "fixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ]
+    },
+    {
+      "id": "GHSA-72fp-85cc-g945",
+      "package": "tar",
+      "severity": "high",
+      "lockfileVersion": "7.5.23",
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
+      "vulnerableRange": ">=7.5.22 <8.0.0",
+      "fixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ]
+    },
+    {
+      "id": "GHSA-7c32-79xj-j3jp",
+      "package": "tar",
+      "severity": "high",
+      "lockfileVersion": "7.5.23",
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
+      "vulnerableRange": "<8.0.2",
+      "fixedVersions": ["8.0.2"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ]
+    },
+    {
+      "id": "GHSA-834v-8h66-3h79",
+      "package": "happy-dom",
+      "severity": "high",
+      "lockfileVersion": "20.14.6",
+      "installedOrBundledVersions": ["20.14.6"],
+      "vulnerableRange": ">=17.0.0 <=21.0.3",
+      "fixedVersions": ["21.0.4"],
+      "dependencyPaths": [
+        "payload-typeid-example > @payloadcms/richtext-lexical@3.94.2 > @lexical/headless@0.50.0 > happy-dom@20.14.6"
+      ]
+    },
+    {
+      "id": "GHSA-98v3-7xjr-fg83",
+      "package": "tar",
+      "severity": "high",
+      "lockfileVersion": "7.5.23",
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
+      "vulnerableRange": ">=7.5.22 <8.0.0",
+      "fixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ]
+    },
+    {
+      "id": "GHSA-9hmx-4f52-v64x",
+      "package": "tar",
+      "severity": "high",
+      "lockfileVersion": "7.5.23",
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
+      "vulnerableRange": "<8.0.0",
+      "fixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ]
+    },
+    {
+      "id": "GHSA-c8p4-j97h-3vg8",
+      "package": "happy-dom",
+      "severity": "high",
+      "lockfileVersion": "20.14.6",
+      "installedOrBundledVersions": ["20.14.6"],
+      "vulnerableRange": "<=20.14.6",
+      "fixedVersions": ["21.0.0"],
+      "dependencyPaths": [
+        "payload-typeid-example > @payloadcms/richtext-lexical@3.94.2 > @lexical/headless@0.50.0 > happy-dom@20.14.6"
+      ]
+    },
+    {
+      "id": "GHSA-ffhw-4r4q-5cwv",
+      "package": "tar",
+      "severity": "high",
+      "lockfileVersion": "7.5.23",
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
+      "vulnerableRange": "<8.0.0",
+      "fixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ]
+    },
+    {
+      "id": "GHSA-gvrf-jx37-rjv5",
+      "package": "tar",
+      "severity": "high",
+      "lockfileVersion": "7.5.23",
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
+      "vulnerableRange": "<8.0.0",
+      "fixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ]
+    },
+    {
+      "id": "GHSA-hqgx-p3r3-2cfg",
+      "package": "tar",
+      "severity": "high",
+      "lockfileVersion": "7.5.23",
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
+      "vulnerableRange": "<8.0.0",
+      "fixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ]
+    },
+    {
+      "id": "GHSA-jmj2-9c5q-vw73",
+      "package": "tar",
+      "severity": "high",
+      "lockfileVersion": "7.5.23",
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
+      "vulnerableRange": ">=7.5.5 <8.0.0",
+      "fixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ]
+    },
+    {
+      "id": "GHSA-mhqm-9wj8-w7r4",
+      "package": "tar",
+      "severity": "high",
+      "lockfileVersion": "7.5.23",
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
+      "vulnerableRange": "<8.0.0",
+      "fixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ]
+    },
+    {
+      "id": "GHSA-mpg7-vg3p-wc3m",
+      "package": "tar",
+      "severity": "high",
+      "lockfileVersion": "7.5.23",
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
+      "vulnerableRange": "<8.0.0",
+      "fixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ]
+    },
+    {
+      "id": "GHSA-ph3c-p786-j4rp",
+      "package": "tar",
+      "severity": "high",
+      "lockfileVersion": "7.5.23",
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
+      "vulnerableRange": ">=7.0.0 <7.5.24",
+      "fixedVersions": ["7.5.24"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ]
+    },
+    {
+      "id": "GHSA-qv2w-fc3h-pm27",
+      "package": "tar",
+      "severity": "high",
+      "lockfileVersion": "7.5.23",
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
+      "vulnerableRange": "<8.0.0",
+      "fixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ]
+    },
+    {
+      "id": "GHSA-rgjp-p5j7-w36x",
+      "package": "tar",
+      "severity": "high",
+      "lockfileVersion": "7.5.23",
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
+      "vulnerableRange": ">=7.5.0 <8.0.0",
+      "fixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ]
+    },
+    {
+      "id": "GHSA-wpwg-r92p-fjjh",
+      "package": "tar",
+      "severity": "high",
+      "lockfileVersion": "7.5.23",
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
+      "vulnerableRange": "<8.0.0",
+      "fixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ]
+    },
+    {
+      "id": "GHSA-xm6h-2993-3ch9",
+      "package": "tar",
+      "severity": "high",
+      "lockfileVersion": "7.5.23",
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
+      "vulnerableRange": "<8.0.0",
+      "fixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ]
+    }
+  ],
+  "authorizationRecord": "Maintainer authorization was provided in the release request dated 2026-12-02; merge is governed by repository branch protection."
+}

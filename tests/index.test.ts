@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { type Config, type Field, flattenAllFields } from "payload";
+import { APIError, type Config, type Field, flattenAllFields } from "payload";
 import {
   fromUUID,
   generateTypeId,
@@ -9,6 +9,7 @@ import {
   parseTypeId,
   type TypeID,
   type TypeIdOptions,
+  type TypeIdStrategy,
   toUUID,
   typeId,
 } from "../src/index.js";
@@ -34,6 +35,54 @@ test("matches every official valid TypeID vector", () => {
     expect(parseTypeId(vector.typeid)).toEqual({ prefix: vector.prefix, uuid: vector.uuid });
     expect(isTypeId(vector.typeid)).toBe(true);
   }
+});
+
+test("parses expected prefixes only when runtime validation confirms them", () => {
+  const article = generateTypeId("article");
+  const parsed = parseTypeId(article);
+  const expectedPrefix = parseTypeId(article, "article");
+
+  expect(parsed.prefix).toBe("article");
+  expect(expectedPrefix).toEqual({ prefix: "article", uuid: parsed.uuid });
+  expect(() => parseTypeId(article, "author")).toThrow(/prefix.*author/i);
+  expect(() => parseTypeId(article, "Invalid Prefix")).toThrow(/Invalid TypeID prefix/);
+  expect(() => parseTypeId(42)).toThrow(/must be a string/i);
+  expect(() => parseTypeId("article_9zzzzzzzzzzzzzzzzzzzzzzzzz")).toThrow(TypeError);
+  expect(() => fromUUID("article", { toString: () => parsed.uuid } as unknown as string)).toThrow(
+    /UUID string/,
+  );
+  expect(() => generateTypeId({ toString: () => "article" } as unknown as string)).toThrow(
+    /Invalid TypeID prefix/,
+  );
+
+  const unknown: unknown = article;
+  expect(isTypeId(unknown)).toBe(true);
+  expect(isTypeId(unknown, "article")).toBe(true);
+  expect(isTypeId(unknown, "author")).toBe(false);
+  expect(isTypeId(42)).toBe(false);
+});
+
+test("public parse and type guard inference does not invent an unvalidated prefix", () => {
+  const article = generateTypeId("article");
+  const parsed = parseTypeId(article);
+  const expectedPrefix = parseTypeId(article, "article");
+
+  const anyPrefix: string = parsed.prefix;
+  const articlePrefix: "article" = expectedPrefix.prefix;
+  void anyPrefix;
+  void articlePrefix;
+
+  // @ts-expect-error The prefix type can only be narrowed by passing a runtime-checked prefix.
+  parseTypeId<"article">(article);
+
+  const candidate: unknown = article;
+  if (isTypeId(candidate, "article")) {
+    const confirmedArticle: TypeID<"article"> = candidate;
+    void confirmedArticle;
+  }
+
+  // @ts-expect-error A generic prefix cannot be asserted without an expectedPrefix argument.
+  isTypeId<"article">(candidate);
 });
 
 test("rejects every official invalid TypeID vector", () => {
@@ -114,14 +163,19 @@ const runPlugin = (
   options?: TypeIdOptions,
   globals: object[] = [],
 ): Config => typeId(options)({ collections, globals, plugins: [] } as unknown as Config) as Config;
-const idField = (fields: Field[]) =>
-  fields.find((field) => "name" in field && field.name === "id") as
-    | (Field & { defaultValue: () => string })
-    | undefined;
+const idField = (fields: Field[]) => fields.find((field) => "name" in field && field.name === "id");
 const managedPrefix = (collection: { fields: Field[] } | undefined): string | false => {
   const field = collection && idField(collection.fields);
-  if (!field || typeof field.defaultValue !== "function") return false;
-  return parseTypeId(field.defaultValue()).prefix;
+  const hook =
+    field && "hooks" in field
+      ? (field.hooks as { beforeChange?: unknown[] } | undefined)?.beforeChange?.[0]
+      : undefined;
+  if (typeof hook !== "function") return false;
+  const generated = (hook as unknown as (args: unknown) => unknown)({
+    operation: "create",
+    value: undefined,
+  });
+  return typeof generated === "string" ? parseTypeId(generated).prefix : false;
 };
 
 test("typeId() manages every collection by default with a derived prefix", () => {
@@ -138,6 +192,324 @@ test("typeId() manages every collection by default with a derived prefix", () =>
       "user",
     ]);
   }
+});
+
+test("the omitted strategy and explicit primary strategy preserve the primary contract", () => {
+  const defaultResult = runPlugin([{ slug: "articles", fields: [] }]);
+  const explicitResult = runPlugin([{ slug: "articles", fields: [] }], { strategy: "primary" });
+  const defaultField = defaultResult.collections?.[0]?.fields[0];
+  const explicitField = explicitResult.collections?.[0]?.fields[0];
+
+  expect(defaultField).toMatchObject({ name: "id", type: "text", required: false });
+  expect(explicitField).toMatchObject({ name: "id", type: "text", required: false });
+  expect(defaultField && "name" in defaultField ? defaultField.name : undefined).toBe(
+    explicitField && "name" in explicitField ? explicitField.name : undefined,
+  );
+});
+
+test("Primary leaves the configured database adapter initialization unchanged", async () => {
+  const database = { name: "postgres", init: () => ({ name: "postgres" }) };
+  const configured = await typeId()({
+    ...config(["articles"]),
+    db: database,
+  } as unknown as Config);
+
+  expect(configured.db).toBe(database as unknown as Config["db"]);
+});
+
+test("secondary strategy injects one immutable, non-localized, unique type_id field", () => {
+  const originalField = { name: "title", type: "text" } as Field;
+  const originalCollection = { slug: "articles", fields: [originalField] };
+  const result = runPlugin([originalCollection], { strategy: "secondary" });
+  const configured = result.collections?.[0];
+  const typeIdField = configured?.fields[0];
+
+  expect(typeIdField).toMatchObject({
+    name: "type_id",
+    label: "TypeID",
+    type: "text",
+    required: true,
+    unique: true,
+    localized: false,
+    admin: { readOnly: true },
+  });
+  expect(configured?.fields[1]).toBe(originalField);
+  expect(configured?.fields.some((field) => "name" in field && field.name === "id")).toBe(false);
+  expect(configured?.hooks?.beforeOperation).toHaveLength(1);
+  expect(configured?.hooks?.beforeValidate).toHaveLength(1);
+
+  const defaultStrategy: TypeIdStrategy = "primary";
+  const secondaryStrategy: TypeIdStrategy = "secondary";
+  // @ts-expect-error Only the two supported identity strategies are valid.
+  const invalidStrategy: TypeIdStrategy = "external";
+  void defaultStrategy;
+  void secondaryStrategy;
+  void invalidStrategy;
+});
+
+test("secondary PostgreSQL schema hook keeps document and version identities NOT NULL", async () => {
+  const adapter = {
+    beforeSchemaInit: [({ schema }: { schema: Record<string, unknown> }) => schema],
+    afterSchemaInit: [({ schema }: { schema: Record<string, unknown> }) => schema],
+    name: "postgres",
+    rawTables: {
+      content_articles: { columns: { type_id: { name: "type_id", notNull: false } } },
+      _content_articles_history: {
+        columns: { version_type_id: { name: "version_type_id", notNull: false } },
+      },
+    },
+    tableNameMap: new Map([
+      ["articles", "content_articles"],
+      ["_articles_history", "_content_articles_history"],
+    ]),
+    versionsSuffix: "_history",
+  };
+  const originalBeforeSchemaInit = adapter.beforeSchemaInit;
+  const originalAfterSchemaInit = adapter.afterSchemaInit;
+  const configured = await typeId({ strategy: "secondary" })({
+    ...config(["articles"]),
+    collections: [
+      { slug: "articles", dbName: "content_articles", versions: { drafts: true }, fields: [] },
+    ],
+    db: { name: "postgres", init: () => adapter },
+  } as unknown as Config);
+  const initialized = configured.db.init({ payload: {} as never }) as unknown as typeof adapter & {
+    beforeSchemaInit: Array<
+      (args: { adapter: typeof adapter; schema: Record<string, unknown> }) => unknown
+    >;
+  };
+  const initializedAgain = configured.db.init({
+    payload: {} as never,
+  }) as unknown as typeof adapter;
+  const schema = { tables: {}, relations: {}, enums: {} };
+  for (const hook of initialized.beforeSchemaInit) {
+    hook({ adapter: initialized, schema });
+  }
+
+  expect(initialized.rawTables.content_articles.columns.type_id?.notNull).toBe(true);
+  expect(initialized.rawTables._content_articles_history.columns.version_type_id?.notNull).toBe(
+    true,
+  );
+  expect(initialized.beforeSchemaInit).toHaveLength(2);
+  expect(initialized.afterSchemaInit).toHaveLength(2);
+  expect(initializedAgain).toBe(adapter);
+  expect(originalBeforeSchemaInit).toHaveLength(1);
+  expect(originalAfterSchemaInit).toHaveLength(1);
+});
+
+test("secondary schema integration supports the Payload 3.1 adapter hook contract", async () => {
+  const adapter = {
+    name: "postgres",
+    beforeSchemaInit: [({ schema }: { schema: Record<string, unknown> }) => schema],
+    afterSchemaInit: [({ schema }: { schema: Record<string, unknown> }) => schema],
+    tableNameMap: new Map([
+      ["articles", "content_articles"],
+      ["_articles_history", "_content_articles_history"],
+    ]),
+    versionsSuffix: "_history",
+  };
+  const configured = await typeId({ strategy: "secondary" })({
+    ...config(["articles"]),
+    collections: [
+      { slug: "articles", dbName: "content_articles", versions: { drafts: true }, fields: [] },
+    ],
+    // Payload 3.1's adapter config does not include `name`; the initialized adapter does.
+    db: { init: () => adapter },
+  } as unknown as Config);
+  const initialized = configured.db.init({ payload: {} as never }) as unknown as typeof adapter & {
+    beforeSchemaInit: Array<
+      (args: { adapter: typeof adapter; schema: Record<string, unknown> }) => unknown
+    >;
+    afterSchemaInit: Array<
+      (args: {
+        adapter: typeof adapter;
+        schema: {
+          tables: Record<string, Record<string, { notNull: boolean }>>;
+        };
+      }) => unknown
+    >;
+  };
+  const beforeSchema = { tables: {}, relations: {}, enums: {} };
+  for (const hook of initialized.beforeSchemaInit) {
+    hook({ adapter: initialized, schema: beforeSchema });
+  }
+  const schema = {
+    tables: {
+      content_articles: { type_id: { notNull: false } },
+      _content_articles_history: { version_type_id: { notNull: false } },
+    },
+  };
+  for (const hook of initialized.afterSchemaInit) {
+    hook({ adapter: initialized, schema });
+  }
+
+  expect(schema.tables.content_articles.type_id.notNull).toBe(true);
+  expect(schema.tables._content_articles_history.version_type_id.notNull).toBe(true);
+  expect(initialized.beforeSchemaInit).toHaveLength(2);
+  expect(initialized.afterSchemaInit).toHaveLength(2);
+});
+
+test("secondary strategy preserves collection opt-out and rejects field collisions", () => {
+  const optedOut = { slug: "legacy", custom: { typeId: false }, fields: [] };
+  const managed = { slug: "articles", fields: [] };
+  const result = runPlugin([optedOut, managed], { strategy: "secondary" });
+
+  expect(result.collections?.[0]).toBe(optedOut);
+  expect(result.collections?.[1]?.fields[0]).toMatchObject({ name: "type_id" });
+  expect(() =>
+    runPlugin([{ slug: "articles", fields: [{ name: "type_id", type: "text" } as Field] }], {
+      strategy: "secondary",
+    }),
+  ).toThrow(/already has a field named "type_id"/);
+});
+
+test("secondary strategy validates its value and only accepts the two supported strategies", () => {
+  expect(() =>
+    typeId({ strategy: "tertiary" } as unknown as TypeIdOptions)(config(["articles"])),
+  ).toThrow(/strategy must be either "primary" or "secondary"/);
+  expect(() =>
+    typeId({ strategy: "secondary", unexpected: true } as unknown as TypeIdOptions)(
+      config(["articles"]),
+    ),
+  ).toThrow(/only support "strategy" and "collections"/);
+});
+
+test("secondary hooks assign, preserve, duplicate, and restore the managed identity", () => {
+  const collection = runPlugin([{ slug: "articles", fields: [] }], { strategy: "secondary" })
+    .collections?.[0];
+  if (!collection) throw new Error("Expected configured collection.");
+  const field = collection.fields[0];
+  if (!field || !("name" in field) || field.name !== "type_id" || !("hooks" in field)) {
+    throw new Error("Expected the managed type_id field.");
+  }
+  const beforeOperation = collection.hooks?.beforeOperation?.at(-1) as (args: {
+    operation: "create" | "update";
+    args: { data?: Record<string, unknown>; duplicateFromID?: unknown; where?: unknown };
+  }) => unknown;
+  const beforeValidate = collection.hooks?.beforeValidate?.at(-1) as (args: {
+    data: Record<string, unknown>;
+    operation: "create" | "update";
+    originalDoc?: Record<string, unknown>;
+    req: { context: Record<string, unknown> };
+  }) => Record<string, unknown>;
+  const fieldHooks = field.hooks;
+  if (!fieldHooks) throw new Error("Expected managed type_id hooks.");
+  const beforeDuplicate = fieldHooks.beforeDuplicate?.[0] as () => string;
+  const beforeChange = fieldHooks.beforeChange?.[0] as (args: {
+    operation: "create" | "update";
+    originalDoc?: Record<string, unknown>;
+    req: { context: Record<string, unknown> };
+    value?: unknown;
+  }) => unknown;
+
+  expect(() =>
+    beforeOperation({ operation: "create", args: { data: { type_id: "article_untrusted" } } }),
+  ).toThrow(
+    expect.objectContaining({
+      constructor: APIError,
+      isPublic: true,
+      message: expect.stringMatching(/owns type_id/),
+      status: 400,
+    }),
+  );
+  expect(
+    beforeOperation({
+      operation: "create",
+      args: { data: { type_id: "article_stale" }, duplicateFromID: "existing-id" },
+    }),
+  ).toEqual({ data: {}, duplicateFromID: "existing-id" });
+
+  const created = beforeValidate({
+    data: { title: "First" },
+    operation: "create",
+    req: { context: {} },
+  });
+  expect(isTypeId(created.type_id, "article")).toBe(true);
+  expect(
+    beforeOperation({
+      operation: "update",
+      args: { data: { type_id: created.type_id } },
+    }),
+  ).toEqual({ data: { type_id: created.type_id } });
+  expect(() =>
+    beforeOperation({
+      operation: "update",
+      args: { where: { id: { equals: "doc-id" } }, data: { type_id: created.type_id } },
+    }),
+  ).toThrow(
+    expect.objectContaining({
+      constructor: APIError,
+      isPublic: true,
+      message: expect.stringMatching(/update-by-where/),
+      status: 400,
+    }),
+  );
+
+  const duplicate = beforeDuplicate();
+  expect(isTypeId(duplicate, "article")).toBe(true);
+  expect(duplicate).not.toBe(created.type_id);
+
+  const updated = beforeValidate({
+    data: { title: "Updated" },
+    operation: "update",
+    originalDoc: { type_id: created.type_id },
+    req: { context: {} },
+  });
+  expect(updated.type_id).toBe(created.type_id);
+  expect(
+    beforeValidate({
+      data: { type_id: created.type_id },
+      operation: "update",
+      originalDoc: { type_id: created.type_id },
+      req: { context: {} },
+    }).type_id,
+  ).toBe(created.type_id);
+  expect(() =>
+    beforeValidate({
+      data: { type_id: duplicate },
+      operation: "update",
+      originalDoc: { type_id: created.type_id },
+      req: { context: {} },
+    }),
+  ).toThrow(
+    expect.objectContaining({
+      constructor: APIError,
+      isPublic: true,
+      message: expect.stringMatching(/immutable/),
+      status: 400,
+    }),
+  );
+
+  const restored = beforeValidate({
+    data: { title: "Restored", type_id: duplicate },
+    operation: "update",
+    originalDoc: { type_id: created.type_id },
+    req: { context: { isRestoringVersion: true } },
+  });
+  expect(restored.type_id).toBe(created.type_id);
+  expect(() =>
+    beforeChange({
+      operation: "update",
+      originalDoc: { type_id: created.type_id },
+      req: { context: {} },
+      value: duplicate,
+    }),
+  ).toThrow(
+    expect.objectContaining({
+      constructor: APIError,
+      isPublic: true,
+      message: expect.stringMatching(/immutable/),
+      status: 400,
+    }),
+  );
+  expect(
+    beforeChange({
+      operation: "update",
+      originalDoc: { type_id: created.type_id },
+      req: { context: { isRestoringVersion: true } },
+      value: duplicate,
+    }),
+  ).toBe(created.type_id);
 });
 
 test("model and central settings override the default per collection", () => {
@@ -549,7 +921,7 @@ test("normalizes and applies overrides without mutating config", async () => {
   expect(typeId().order).toBe(Number.MAX_SAFE_INTEGER);
 });
 
-test("rejects supplied IDs for creates and updates, even with access overrides", async () => {
+test("owns new IDs and tolerates the same ID in a Payload update form", async () => {
   const collection = (
     await typeId({
       collections: { users: "user" },
@@ -561,7 +933,7 @@ test("rejects supplied IDs for creates and updates, even with access overrides",
   if (!collection) throw new Error("Expected configured collection.");
   const beforeOperation = collection.hooks?.beforeOperation?.[0] as (args: {
     operation: "create" | "update";
-    args: { customID?: string; data?: Record<string, unknown> };
+    args: { id?: unknown; customID?: string; data?: Record<string, unknown> };
   }) => unknown;
 
   expect(() =>
@@ -570,9 +942,23 @@ test("rejects supplied IDs for creates and updates, even with access overrides",
   expect(() => beforeOperation({ operation: "create", args: { customID: "user_custom" } })).toThrow(
     /owns its IDs/,
   );
-  expect(() =>
-    beforeOperation({ operation: "update", args: { data: { id: "user_custom" } } }),
-  ).toThrow(/immutable/);
+  expect(
+    beforeOperation({
+      operation: "update",
+      args: { id: "user_existing", data: { id: "user_existing", name: "Ada" } },
+    }),
+  ).toEqual({ id: "user_existing", data: { name: "Ada" } });
+  let mutationError: unknown;
+  try {
+    beforeOperation({
+      operation: "update",
+      args: { id: "user_existing", data: { id: "user_custom" } },
+    });
+  } catch (error) {
+    mutationError = error;
+  }
+  expect(mutationError).toBeInstanceOf(APIError);
+  expect((mutationError as APIError).status).toBe(400);
   expect(
     beforeOperation({ operation: "create", args: { data: { email: "a@example.com" } } }),
   ).toEqual({

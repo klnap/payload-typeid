@@ -1,0 +1,19 @@
+name: payload-typeid-playground
+services:
+  postgres:
+    image: postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+    environment:
+      POSTGRES_DB: payload_typeid_dev
+      POSTGRES_USER: payload_typeid_dev
+      POSTGRES_PASSWORD: local_typeid_only
+    ports:
+      - "127.0.0.1:${TYPEID_POSTGRES_PORT:-55436}:5432"
+    volumes:
+      - typeid-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U payload_typeid_dev -d payload_typeid_dev"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  typeid-postgres:
