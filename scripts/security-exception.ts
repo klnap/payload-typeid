@@ -75,40 +75,6 @@ type Inventory = {
 const root = resolve(import.meta.dir, "..");
 const dayMs = 24 * 60 * 60 * 1000;
 const highSeverity = "high";
-const approvedPolicies = {
-  "0.3.12": {
-    sourceVersion: "0.3.11",
-    approvedAt: "2026-12-02T21:38:07.900Z",
-    expiresAt: "2026-12-16T21:38:07.900Z",
-    authorizationRecord:
-      "Maintainer authorization was provided in the release request dated 2026-12-02; merge is governed by repository branch protection.",
-    changesetPath: ".changeset/quiet-rivers-typeid.md",
-    changesetSha256: "82e86e859465e67f058b924c8ff79ab194c1f23fef4b2c999335ed3c3448b0e3",
-    auditPath: "security/audit-results/0.3.12-bun-audit.json",
-    rawStderrPath: "security/audit-results/0.3.12-bun-audit.stderr",
-    rawExitCodePath: "security/audit-results/0.3.12-bun-audit.exit-code",
-    inventoryPath: "artifacts/dependency-advisories-0.3.12.json",
-    auditSha256: "cd03fcb8d4b854be4266b3e0917d9737131e089b98fd78297bd5307cd04ae773",
-    inventorySha256: "26820ff0cc931cf3af052bb5f9f5e1aa6b99200ecdbfec2e13ae140f4a123de8",
-    lockSha256: "f8c785b53ab501345535c21ac8bc3cc70d45b80eb3e23c4476bdf4bff67fae70",
-  },
-  "0.3.13": {
-    sourceVersion: "0.3.12",
-    approvedAt: "2026-12-02T22:49:02.000Z",
-    expiresAt: "2026-12-16T21:38:07.900Z",
-    authorizationRecord:
-      "The maintainer authorized a separate, release-specific exception for 0.3.13 in the release request dated 2026-12-02. It expires no later than 2026-12-16T21:38:07.900Z; merge remains subject to repository branch protection.",
-    changesetPath: ".changeset/small-horses-read.md",
-    changesetSha256: "18be14dbbbcd23e4a76e2a3a409f996bf89e9a8806cf935d03e0a99aba8e8038",
-    auditPath: "security/audit-results/0.3.13-final-live.json",
-    rawStderrPath: "security/audit-results/0.3.13-final-live.stderr",
-    rawExitCodePath: "security/audit-results/0.3.13-final-live.exit-code",
-    inventoryPath: "artifacts/dependency-advisories-0.3.13.json",
-    auditSha256: "cd03fcb8d4b854be4266b3e0917d9737131e089b98fd78297bd5307cd04ae773",
-    inventorySha256: "c6a25f8f367938dfbdae8031bed7b1d98fcdec7f3f0eff5ae086e016887d70f4",
-    lockSha256: "f8c785b53ab501345535c21ac8bc3cc70d45b80eb3e23c4476bdf4bff67fae70",
-  },
-} as const;
 const approvedHighAdvisoryIds = [
   "GHSA-25mm-r35j-6hgm",
   "GHSA-3wwj-8j6r-q339",
@@ -132,6 +98,96 @@ const approvedHighAdvisoryIds = [
   "GHSA-wpwg-r92p-fjjh",
   "GHSA-xm6h-2993-3ch9",
 ].sort();
+const approvedHighAdvisoryIds14 = [
+  "GHSA-25mm-r35j-6hgm",
+  "GHSA-3wwj-8j6r-q339",
+  "GHSA-4pf9-5fpx-xmr6",
+  "GHSA-6wwr-g865-f46r",
+  "GHSA-72fp-85cc-g945",
+  "GHSA-7c32-79xj-j3jp",
+  "GHSA-98v3-7xjr-fg83",
+  "GHSA-9hmx-4f52-v64x",
+  "GHSA-ffhw-4r4q-5cwv",
+  "GHSA-gvrf-jx37-rjv5",
+  "GHSA-hqgx-p3r3-2cfg",
+  "GHSA-hrxw-jjj6-2g2j",
+  "GHSA-jmj2-9c5q-vw73",
+  "GHSA-mhqm-9wj8-w7r4",
+  "GHSA-mpg7-vg3p-wc3m",
+  "GHSA-ph3c-p786-j4rp",
+  "GHSA-qv2w-fc3h-pm27",
+  "GHSA-rgjp-p5j7-w36x",
+  "GHSA-wpwg-r92p-fjjh",
+  "GHSA-xm6h-2993-3ch9",
+].sort();
+const approvedPolicies = {
+  "0.3.12": {
+    sourceVersion: "0.3.11",
+    approvedAt: "2026-12-02T21:38:07.900Z",
+    expiresAt: "2026-12-16T21:38:07.900Z",
+    authorizationRecord:
+      "Maintainer authorization was provided in the release request dated 2026-12-02; merge is governed by repository branch protection.",
+    changesetPath: ".changeset/quiet-rivers-typeid.md",
+    changesetSha256: "82e86e859465e67f058b924c8ff79ab194c1f23fef4b2c999335ed3c3448b0e3",
+    auditPath: "security/audit-results/0.3.12-bun-audit.json",
+    rawStderrPath: "security/audit-results/0.3.12-bun-audit.stderr",
+    rawExitCodePath: "security/audit-results/0.3.12-bun-audit.exit-code",
+    inventoryPath: "artifacts/dependency-advisories-0.3.12.json",
+    auditSha256: "cd03fcb8d4b854be4266b3e0917d9737131e089b98fd78297bd5307cd04ae773",
+    inventorySha256: "26820ff0cc931cf3af052bb5f9f5e1aa6b99200ecdbfec2e13ae140f4a123de8",
+    lockSha256: "f8c785b53ab501345535c21ac8bc3cc70d45b80eb3e23c4476bdf4bff67fae70",
+    uniqueAdvisories: 26,
+    high: 21,
+    moderate: 5,
+    happyDomVersion: "20.14.6",
+    highAdvisoryIds: approvedHighAdvisoryIds,
+    highCountsByPackage: { "happy-dom": 2, tar: 19 },
+  },
+  "0.3.13": {
+    sourceVersion: "0.3.12",
+    approvedAt: "2026-12-02T22:49:02.000Z",
+    expiresAt: "2026-12-16T21:38:07.900Z",
+    authorizationRecord:
+      "The maintainer authorized a separate, release-specific exception for 0.3.13 in the release request dated 2026-12-02. It expires no later than 2026-12-16T21:38:07.900Z; merge remains subject to repository branch protection.",
+    changesetPath: ".changeset/small-horses-read.md",
+    changesetSha256: "18be14dbbbcd23e4a76e2a3a409f996bf89e9a8806cf935d03e0a99aba8e8038",
+    auditPath: "security/audit-results/0.3.13-final-live.json",
+    rawStderrPath: "security/audit-results/0.3.13-final-live.stderr",
+    rawExitCodePath: "security/audit-results/0.3.13-final-live.exit-code",
+    inventoryPath: "artifacts/dependency-advisories-0.3.13.json",
+    auditSha256: "cd03fcb8d4b854be4266b3e0917d9737131e089b98fd78297bd5307cd04ae773",
+    inventorySha256: "c6a25f8f367938dfbdae8031bed7b1d98fcdec7f3f0eff5ae086e016887d70f4",
+    lockSha256: "f8c785b53ab501345535c21ac8bc3cc70d45b80eb3e23c4476bdf4bff67fae70",
+    uniqueAdvisories: 26,
+    high: 21,
+    moderate: 5,
+    happyDomVersion: "20.14.6",
+    highAdvisoryIds: approvedHighAdvisoryIds,
+    highCountsByPackage: { "happy-dom": 2, tar: 19 },
+  },
+  "0.3.14": {
+    sourceVersion: "0.3.13",
+    approvedAt: "2026-12-04T02:00:00.000Z",
+    expiresAt: "2026-12-18T00:00:00.000Z",
+    authorizationRecord:
+      "The owner approved a scoped, temporary 0.3.14 exception on 2026-12-04 for the upstream-blocked tar and DOMPurify high advisories listed here, with the happy-dom remediation applied. It expires no later than 2026-12-18T00:00:00.000Z; merge remains subject to repository branch protection.",
+    changesetPath: ".changeset/consolidate-readme-docs.md",
+    changesetSha256: "ba24577aea56cab508f3575974959e4b8b2bd8b22b234b834849cb45f10c2ba4",
+    auditPath: "security/audit-results/0.3.14-final-live.json",
+    rawStderrPath: "security/audit-results/0.3.14-final-live.stderr",
+    rawExitCodePath: "security/audit-results/0.3.14-final-live.exit-code",
+    inventoryPath: "artifacts/dependency-advisories-0.3.14.json",
+    auditSha256: "835140966055e217bbec02e2626422479d7962232ac3f76d52d2b0430061e093",
+    inventorySha256: "2a221d3156d94ee4365dcfa563dbb0808ec6f30d1a7fd27f49f4fa38407b6401",
+    lockSha256: "b90d60581224a2160177456232f277e03981e0b1439742c0df98bd95801b118a",
+    uniqueAdvisories: 26,
+    high: 20,
+    moderate: 6,
+    happyDomVersion: "21.0.4",
+    highAdvisoryIds: approvedHighAdvisoryIds14,
+    highCountsByPackage: { dompurify: 1, tar: 19 },
+  },
+} as const;
 const ghsaPattern =
   /^GHSA-[23456789CFGHJMPQRVWX]{4}-[23456789CFGHJMPQRVWX]{4}-[23456789CFGHJMPQRVWX]{4}$/iu;
 
@@ -347,7 +403,7 @@ export const validateSecurityException = (args: {
       "0.50.0" ||
     lockedVersion("@lexical/headless") !== "0.50.0" ||
     lock.packages["@lexical/headless"]?.[2]?.dependencies?.["happy-dom"] !== "^20.9.0" ||
-    lockedVersion("happy-dom") !== "20.14.6"
+    lockedVersion("happy-dom") !== policy.happyDomVersion
   ) {
     throw new Error("The locked dependency paths or versions differ from the approved exception");
   }
@@ -375,7 +431,7 @@ export const validateSecurityException = (args: {
   const installedPackages = [
     ["npm", installedNpm, ["12.2.3"]],
     ["npm-bundled tar", [installedTar], ["7.5.22"]],
-    ["happy-dom", installedVersion("happy-dom"), ["20.14.6"]],
+    ["happy-dom", installedVersion("happy-dom"), [policy.happyDomVersion]],
     ["@lexical/headless", installedVersion("@lexical/headless"), ["0.50.0"]],
     ["@payloadcms/richtext-lexical", installedVersion("@payloadcms/richtext-lexical"), ["3.94.2"]],
   ] as const;
@@ -394,9 +450,9 @@ export const validateSecurityException = (args: {
   const inventoryIds = inventory.advisories.map((item) => item.id).sort();
   const baselineIds = baselineFindings.map((item) => item.id).sort();
   if (
-    inventory.summary.uniqueAdvisories !== 26 ||
-    inventory.summary.high !== 21 ||
-    inventory.summary.moderate !== 5 ||
+    inventory.summary.uniqueAdvisories !== policy.uniqueAdvisories ||
+    inventory.summary.high !== policy.high ||
+    inventory.summary.moderate !== policy.moderate ||
     inventory.package.name !== packageManifest.name ||
     inventory.package.version !== exception.sourceVersion ||
     stableStringify(inventoryIds) !== stableStringify(baselineIds)
@@ -418,15 +474,13 @@ export const validateSecurityException = (args: {
 
   const expectedExceptions = expectedExceptionAdvisories(inventory);
   if (
-    expectedExceptions.length !== 21 ||
+    expectedExceptions.length !== policy.high ||
     stableStringify(
       [...exception.advisories].sort((left, right) => left.id.localeCompare(right.id)),
     ) !== stableStringify(expectedExceptions) ||
     exception.advisories.some((advisory) => advisory.severity !== highSeverity)
   ) {
-    throw new Error(
-      "The exception does not exactly match the 21 approved high advisories and paths",
-    );
+    throw new Error("The exception does not exactly match the approved high advisories and paths");
   }
 
   const highIds = currentFindings
@@ -441,21 +495,21 @@ export const validateSecurityException = (args: {
     }, {});
   const moderateFindings = currentFindings.filter((finding) => finding.severity === "moderate");
   if (
-    highIds.length !== 21 ||
-    stableStringify(highIds) !== stableStringify(approvedHighAdvisoryIds) ||
+    highIds.length !== policy.high ||
+    stableStringify(highIds) !== stableStringify(policy.highAdvisoryIds) ||
     stableStringify(highIds) !==
       stableStringify(expectedExceptions.map((item) => item.id).sort()) ||
-    stableStringify(highCountsByPackage) !== stableStringify({ "happy-dom": 2, tar: 19 })
+    stableStringify(highCountsByPackage) !== stableStringify(policy.highCountsByPackage)
   ) {
     throw new Error("The current high-severity findings are not exactly the approved advisory set");
   }
   if (
-    currentFindings.length !== 26 ||
-    moderateFindings.length !== 5 ||
+    currentFindings.length !== policy.uniqueAdvisories ||
+    moderateFindings.length !== policy.moderate ||
     currentFindings.some((finding) => ![highSeverity, "moderate"].includes(finding.severity))
   ) {
     throw new Error(
-      "The non-high baseline findings changed; only the 21 high findings are excepted",
+      "The non-high baseline findings changed; only the approved high findings are excepted",
     );
   }
 
