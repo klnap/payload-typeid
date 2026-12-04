@@ -15,19 +15,19 @@ const readOptional = (path: string): string | undefined => {
   }
 };
 
-const exception = JSON.parse(read("security/exceptions/0.3.14.json"));
-const inventory = JSON.parse(read("artifacts/dependency-advisories-0.3.14.json"));
-const baselineRaw = read("security/audit-results/0.3.14-final-live.json");
+const exception = JSON.parse(read("security/exceptions/0.3.15.json"));
+const inventory = JSON.parse(read("artifacts/dependency-advisories-0.3.15.json"));
+const baselineRaw = read("security/audit-results/0.3.15-final-live.json");
 const baseline = JSON.parse(baselineRaw);
-const rawStderr = read("security/audit-results/0.3.14-final-live.stderr");
-const rawExitCode = read("security/audit-results/0.3.14-final-live.exit-code");
-const inventoryRaw = read("artifacts/dependency-advisories-0.3.14.json");
+const rawStderr = read("security/audit-results/0.3.15-final-live.stderr");
+const rawExitCode = read("security/audit-results/0.3.15-final-live.exit-code");
+const inventoryRaw = read("artifacts/dependency-advisories-0.3.15.json");
 const lockRaw = read("bun.lock");
 const packageManifest = JSON.parse(read("package.json"));
 const changesetText = readOptional(exception.changeset.path);
 const changelogText = read("CHANGELOG.md");
-const versionedChangelog = "# Changelog\n\n## 0.3.14\n";
-// Before Changesets consumes the patch Changeset the candidate is 0.3.13; afterwards it is 0.3.14.
+const versionedChangelog = "# Changelog\n\n## 0.3.15\n";
+// Before Changesets consumes the patch Changeset the candidate is 0.3.14; afterwards it is 0.3.15.
 const preReleaseState = changesetText !== undefined;
 const now = new Date("2026-12-05T00:00:00.000Z");
 const previousRelease = process.env.SECURITY_EXCEPTION_RELEASE;
@@ -48,13 +48,13 @@ const validate = (
     now: overrides.now ?? now,
     packageManifest: overrides.packageManifest ?? {
       ...packageManifest,
-      version: preReleaseState ? exception.sourceVersion : "0.3.14",
+      version: preReleaseState ? exception.sourceVersion : "0.3.15",
     },
     changesetText:
       overrides.changesetText === null ? undefined : (overrides.changesetText ?? changesetText),
     changelogText:
       overrides.changelogText ??
-      (preReleaseState ? "# Changelog\n\n## 0.3.13\n" : versionedChangelog),
+      (preReleaseState ? "# Changelog\n\n## 0.3.14\n" : versionedChangelog),
     exception: overrides.exception ?? exception,
     inventory,
     baselineRaw,
@@ -71,9 +71,9 @@ afterEach(() => {
   else process.env.SECURITY_EXCEPTION_RELEASE = previousRelease;
 });
 
-describe("release-scoped security exception 0.3.14", () => {
+describe("release-scoped security exception 0.3.15", () => {
   it("accepts only the exact approved high advisories of the fresh baseline", () => {
-    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.14";
+    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.15";
     const ids = validate();
     expect(ids).toHaveLength(20);
     expect(ids).toContain("GHSA-hrxw-jjj6-2g2j");
@@ -85,10 +85,10 @@ describe("release-scoped security exception 0.3.14", () => {
   });
 
   it("accepts the versioned release after its approved Changeset is consumed", () => {
-    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.14";
+    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.15";
     expect(
       validate({
-        packageManifest: { ...packageManifest, version: "0.3.14" },
+        packageManifest: { ...packageManifest, version: "0.3.15" },
         changesetText: null,
         changelogText: versionedChangelog,
       }),
@@ -96,43 +96,43 @@ describe("release-scoped security exception 0.3.14", () => {
   });
 
   it("accepts the pre-release state while the approved patch Changeset exists", () => {
-    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.14";
+    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.15";
     if (changesetText === undefined) return;
     expect(
       validate({
-        packageManifest: { ...packageManifest, version: "0.3.13" },
-        changelogText: "# Changelog\n\n## 0.3.13\n",
+        packageManifest: { ...packageManifest, version: "0.3.14" },
+        changelogText: "# Changelog\n\n## 0.3.14\n",
       }),
     ).toHaveLength(20);
   });
 
   it("rejects the exception for any other candidate version", () => {
-    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.14";
-    expect(() => validate({ packageManifest: { ...packageManifest, version: "0.3.15" } })).toThrow(
+    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.15";
+    expect(() => validate({ packageManifest: { ...packageManifest, version: "0.3.16" } })).toThrow(
       "package or release scope does not match the candidate",
     );
   });
 
   it("rejects a versioned release without its changelog heading", () => {
-    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.14";
+    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.15";
     expect(() =>
       validate({
-        packageManifest: { ...packageManifest, version: "0.3.14" },
+        packageManifest: { ...packageManifest, version: "0.3.15" },
         changesetText: null,
-        changelogText: "# Changelog\n\n## 0.3.13\n",
+        changelogText: "# Changelog\n\n## 0.3.14\n",
       }),
     ).toThrow("versioned release does not match the consumed Changeset");
   });
 
   it("fails closed at expiry", () => {
-    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.14";
+    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.15";
     expect(() => validate({ now: new Date(exception.expiresAt) })).toThrow(
       "expired or has an invalid validity window",
     );
   });
 
   it("rejects edited approval metadata or an extended expiry", () => {
-    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.14";
+    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.15";
     const changed = structuredClone(exception);
     changed.expiresAt = "2026-12-19T00:00:00.000Z";
     expect(() => validate({ exception: changed })).toThrow(
@@ -144,7 +144,7 @@ describe("release-scoped security exception 0.3.14", () => {
   });
 
   it("rejects an audit with a newly discovered advisory", () => {
-    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.14";
+    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.15";
     const changed = structuredClone(baseline);
     changed.tar.push({
       url: "https://github.com/advisories/GHSA-2345-6789-2345",
@@ -157,14 +157,14 @@ describe("release-scoped security exception 0.3.14", () => {
   });
 
   it("rejects any changed raw audit report even when findings appear unchanged", () => {
-    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.14";
+    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.15";
     expect(() => validate({ currentRaw: `${baselineRaw}\n` })).toThrow(
       "current raw audit differs from the retained approved baseline",
     );
   });
 
   it("rejects a changed affected package path or version record", () => {
-    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.14";
+    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.15";
     const changed = structuredClone(exception);
     changed.advisories[0].dependencyPaths.push("unexpected > dependency");
     expect(() => validate({ exception: changed })).toThrow(
@@ -173,7 +173,7 @@ describe("release-scoped security exception 0.3.14", () => {
   });
 
   it("rejects a changed locked version or dependency edge", () => {
-    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.14";
+    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.15";
     expect(() => validate({ lockRaw: lockRaw.replace('"tar@7.5.23"', '"tar@7.5.24"') })).toThrow(
       "full dependency graph changed",
     );
@@ -183,7 +183,7 @@ describe("release-scoped security exception 0.3.14", () => {
   });
 
   it("rejects a newly introduced path elsewhere in the lockfile", () => {
-    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.14";
+    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.15";
     const changedLock = lockRaw.replace(
       '"is-cidr": "^7.0.0"',
       '"is-cidr": "^7.0.0", "new-tar-path": "tar@7.5.23"',
@@ -193,7 +193,7 @@ describe("release-scoped security exception 0.3.14", () => {
   });
 
   it("rejects a missing baseline finding so remediation requires removing the exception", () => {
-    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.14";
+    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.15";
     const changed = structuredClone(baseline);
     changed.dompurify.pop();
     expect(() => validate({ currentReport: changed })).toThrow(
@@ -207,7 +207,7 @@ describe("release-scoped security exception 0.3.14", () => {
   });
 
   it("fails closed on an unexpected critical advisory", () => {
-    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.14";
+    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.15";
     const changed = structuredClone(baseline);
     changed.tar.push({
       url: "https://github.com/advisories/GHSA-2345-6789-2345",
