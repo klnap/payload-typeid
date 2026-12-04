@@ -55,18 +55,18 @@ jobs:
         if: >-
           github.event_name == 'push' ||
           (github.event.pull_request.head.repo.full_name == github.repository &&
-          (github.event.pull_request.head.ref == 'docs/readme-0.3.13' ||
+          (github.event.pull_request.head.ref == 'docs/readme-0.3.14' ||
           startsWith(github.event.pull_request.head.ref, 'changeset-release/')))
         env:
-          SECURITY_EXCEPTION_RELEASE: 0.3.13
+          SECURITY_EXCEPTION_RELEASE: 0.3.14
           SECURITY_AUDIT_OUTPUT: ${{ runner.temp }}/payload-typeid-security-audit.json
         run: bun run audit:security
 
-      - name: Run the unexcepted high-severity audit outside the 0.3.13 release path
+      - name: Run the unexcepted high-severity audit outside the 0.3.14 release path
         if: >-
           github.event_name == 'pull_request' &&
           (github.event.pull_request.head.repo.full_name != github.repository ||
-          (github.event.pull_request.head.ref != 'docs/readme-0.3.13' &&
+          (github.event.pull_request.head.ref != 'docs/readme-0.3.14' &&
           !startsWith(github.event.pull_request.head.ref, 'changeset-release/')))
         run: bun audit --audit-level=high
 
@@ -108,7 +108,7 @@ jobs:
           import { execFileSync } from "node:child_process";
           const tarball = process.argv[2];
           const files = execFileSync("tar", ["-tzf", tarball], { encoding: "utf8" }).trim().split("\n");
-          const allowed = new Set(["package/package.json", "package/README.md", "package/MIGRATING.md", "package/docs/performance.md", "package/CHANGELOG.md", "package/LICENSE", "package/dist/index.js", "package/dist/index.js.map", "package/dist/index.d.ts", "package/migrations/backfill-secondary.mjs"]);
+          const allowed = new Set(["package/package.json", "package/README.md", "package/PERFORMANCE.md", "package/CHANGELOG.md", "package/LICENSE", "package/dist/index.js", "package/dist/index.js.map", "package/dist/index.d.ts", "package/migrations/backfill-secondary.mjs"]);
           if (files.some((file) => !allowed.has(file))) throw new Error(`Unexpected tarball file: ${files.find((file) => !allowed.has(file))}`);
           for (const file of ["package/dist/index.js", "package/dist/index.js.map", "package/dist/index.d.ts"]) {
             if (!files.includes(file)) throw new Error(`Missing tarball file: ${file}`);

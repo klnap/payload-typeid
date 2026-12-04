@@ -18,8 +18,7 @@
     "dist/index.d.ts",
     "migrations/backfill-secondary.mjs",
     "README.md",
-    "MIGRATING.md",
-    "docs/performance.md",
+    "PERFORMANCE.md",
     "CHANGELOG.md",
     "LICENSE"
   ],
@@ -86,5 +85,8 @@
   "workspaces": [
     ".",
     "example/payload"
-  ]
+  ],
+  "overrides": {
+    "happy-dom": "21.0.4"
+  }
 }

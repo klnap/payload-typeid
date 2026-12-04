@@ -1,0 +1,778 @@
+{
+  "schemaVersion": 1,
+  "generatedAtUtc": "2026-12-04",
+  "package": {
+    "name": "@klnap/payload-typeid",
+    "version": "0.3.13"
+  },
+  "scanner": {
+    "command": "bun audit --json",
+    "bunVersion": "1.4.5",
+    "source": "Retained live audit report security/audit-results/0.3.14-final-live.json (bun 1.4.5, after the happy-dom 21.0.4 override) and repository bun.lock; versions and paths checked with bun why."
+  },
+  "summary": {
+    "uniqueAdvisories": 26,
+    "high": 20,
+    "moderate": 6,
+    "uniqueAffectedPackageNames": 5
+  },
+  "advisories": [
+    {
+      "id": "GHSA-25mm-r35j-6hgm",
+      "url": "https://github.com/advisories/GHSA-25mm-r35j-6hgm",
+      "title": "node-tar UnpackSync never completes sync-stream extraction after any failing entry (PEND/UNPEND imbalance)",
+      "severity": "high",
+      "affectedPackage": "tar",
+      "auditResolvedVersion": "7.5.23",
+      "vulnerableRange": ">=7.5.22 <8.0.0",
+      "firstKnownFixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ],
+      "surface": "release-and-development-tooling",
+      "affectedFunctionality": "node-tar UnpackSync never completes sync-stream extraction after any failing entry (PEND/UNPEND imbalance)",
+      "executionContext": "npm CLI is installed as a root development dependency and invoked in CI for packing, Changesets publication, and registry verification. Vulnerable archive parsing/extraction paths may be reachable for crafted tar input; the workflow publishes a packed artifact after integrity verification, so source/artifact compromise remains a relevant trust boundary.",
+      "remediationStatus": "No compatible patched npm CLI release identified. npm 12.2.3 declares tar ^7.5.22 and bundles tar 7.x; audited high fixes require tar 8.x, outside npm’s declared range. Do not force an override.",
+      "installedVersion": "7.5.22",
+      "observedBundledVersionInCurrentNodeModules": "7.5.22",
+      "lockfileResolvedVersion": "7.5.23",
+      "lockfileDependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > tar@7.5.23",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > tar@7.5.23",
+        "npm@12.2.3 > node-gyp@13.1.0 > tar@7.5.23",
+        "npm@12.2.3 > pacote@22.0.1 > tar@7.5.23"
+      ],
+      "actualRemainingExposure": "The npm CLI bundled tar parser/extractor remains within the affected version range. Standard release inputs are generated from the repository and the packed artifact is integrity-checked before publication; no untrusted network archive path was demonstrated in this workflow. A crafted repository artifact or compromised source/CI can still exercise archive handling, so the high advisories remain in scope."
+    },
+    {
+      "id": "GHSA-3wwj-8j6r-q339",
+      "url": "https://github.com/advisories/GHSA-3wwj-8j6r-q339",
+      "title": "node-tar: Symlink containment bypass via chained symlinks lets tar.x() create links that resolve outside the extraction directory (regression since 7.5.5)",
+      "severity": "high",
+      "affectedPackage": "tar",
+      "auditResolvedVersion": "7.5.23",
+      "vulnerableRange": ">=7.5.5 <8.0.0",
+      "firstKnownFixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ],
+      "surface": "release-and-development-tooling",
+      "affectedFunctionality": "node-tar: Symlink containment bypass via chained symlinks lets tar.x() create links that resolve outside the extraction directory (regression since 7.5.5)",
+      "executionContext": "npm CLI is installed as a root development dependency and invoked in CI for packing, Changesets publication, and registry verification. Vulnerable archive parsing/extraction paths may be reachable for crafted tar input; the workflow publishes a packed artifact after integrity verification, so source/artifact compromise remains a relevant trust boundary.",
+      "remediationStatus": "No compatible patched npm CLI release identified. npm 12.2.3 declares tar ^7.5.22 and bundles tar 7.x; audited high fixes require tar 8.x, outside npm’s declared range. Do not force an override.",
+      "installedVersion": "7.5.22",
+      "observedBundledVersionInCurrentNodeModules": "7.5.22",
+      "lockfileResolvedVersion": "7.5.23",
+      "lockfileDependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > tar@7.5.23",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > tar@7.5.23",
+        "npm@12.2.3 > node-gyp@13.1.0 > tar@7.5.23",
+        "npm@12.2.3 > pacote@22.0.1 > tar@7.5.23"
+      ],
+      "actualRemainingExposure": "The npm CLI bundled tar parser/extractor remains within the affected version range. Standard release inputs are generated from the repository and the packed artifact is integrity-checked before publication; no untrusted network archive path was demonstrated in this workflow. A crafted repository artifact or compromised source/CI can still exercise archive handling, so the high advisories remain in scope."
+    },
+    {
+      "id": "GHSA-4pf9-5fpx-xmr6",
+      "url": "https://github.com/advisories/GHSA-4pf9-5fpx-xmr6",
+      "title": "node-tar: Symlink target escapes the extraction directory through an in-archive symlink chain",
+      "severity": "high",
+      "affectedPackage": "tar",
+      "auditResolvedVersion": "7.5.23",
+      "vulnerableRange": ">=7.5.5 <8.0.0",
+      "firstKnownFixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ],
+      "surface": "release-and-development-tooling",
+      "affectedFunctionality": "node-tar: Symlink target escapes the extraction directory through an in-archive symlink chain",
+      "executionContext": "npm CLI is installed as a root development dependency and invoked in CI for packing, Changesets publication, and registry verification. Vulnerable archive parsing/extraction paths may be reachable for crafted tar input; the workflow publishes a packed artifact after integrity verification, so source/artifact compromise remains a relevant trust boundary.",
+      "remediationStatus": "No compatible patched npm CLI release identified. npm 12.2.3 declares tar ^7.5.22 and bundles tar 7.x; audited high fixes require tar 8.x, outside npm’s declared range. Do not force an override.",
+      "installedVersion": "7.5.22",
+      "observedBundledVersionInCurrentNodeModules": "7.5.22",
+      "lockfileResolvedVersion": "7.5.23",
+      "lockfileDependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > tar@7.5.23",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > tar@7.5.23",
+        "npm@12.2.3 > node-gyp@13.1.0 > tar@7.5.23",
+        "npm@12.2.3 > pacote@22.0.1 > tar@7.5.23"
+      ],
+      "actualRemainingExposure": "The npm CLI bundled tar parser/extractor remains within the affected version range. Standard release inputs are generated from the repository and the packed artifact is integrity-checked before publication; no untrusted network archive path was demonstrated in this workflow. A crafted repository artifact or compromised source/CI can still exercise archive handling, so the high advisories remain in scope."
+    },
+    {
+      "id": "GHSA-67mh-4wv8-2f99",
+      "url": "https://github.com/advisories/GHSA-67mh-4wv8-2f99",
+      "title": "esbuild enables any website to send any requests to the development server and read the response",
+      "severity": "moderate",
+      "affectedPackage": "esbuild",
+      "auditResolvedVersion": "0.18.20",
+      "vulnerableRange": "<=0.24.2",
+      "firstKnownFixedVersions": ["0.25.0"],
+      "dependencyPaths": [
+        "payload-typeid-example > @payloadcms/db-postgres@3.94.2 > drizzle-kit@0.31.7 > @esbuild-kit/esm-loader@2.6.5 > @esbuild-kit/core-utils@3.3.2 > esbuild@0.18.20"
+      ],
+      "surface": "development-and-build-tooling",
+      "affectedFunctionality": "esbuild enables any website to send any requests to the development server and read the response",
+      "executionContext": "Legacy esbuild 0.18.20 is reachable through Payload database adapters’ drizzle-kit 0.31.7 and deprecated @esbuild-kit loader. It is not the plugin runtime dependency. Development-server exposure depends on use of this legacy loader with untrusted remote requests/configuration.",
+      "remediationStatus": "No compatible patched version found: @esbuild-kit/core-utils pins esbuild ~0.18.20. Payload’s pinned drizzle-kit dependency brings this graph; no supported adapter update removes it in the declared compatibility line.",
+      "installedVersion": "0.18.20",
+      "lockfileResolvedVersion": "0.18.20",
+      "lockfileDependencyPaths": [
+        "payload-typeid-example > @payloadcms/db-postgres@3.94.2 > drizzle-kit@0.31.7 > @esbuild-kit/esm-loader@2.6.5 > @esbuild-kit/core-utils@3.3.2 > esbuild@0.18.20"
+      ],
+      "actualRemainingExposure": "The vulnerable loader graph is installed through the Payload adapters and invoked by drizzle-kit configuration loading. This is development/build tooling, not the plugin runtime. Network reachability depends on how an application runs its dev server and uses the legacy loader; no plugin-owned production endpoint was identified."
+    },
+    {
+      "id": "GHSA-6wwr-g865-f46r",
+      "url": "https://github.com/advisories/GHSA-6wwr-g865-f46r",
+      "title": "node-tar: Nested symlink target can escape node-tar extraction root",
+      "severity": "high",
+      "affectedPackage": "tar",
+      "auditResolvedVersion": "7.5.23",
+      "vulnerableRange": ">=7.5.22 <8.0.0",
+      "firstKnownFixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ],
+      "surface": "release-and-development-tooling",
+      "affectedFunctionality": "node-tar: Nested symlink target can escape node-tar extraction root",
+      "executionContext": "npm CLI is installed as a root development dependency and invoked in CI for packing, Changesets publication, and registry verification. Vulnerable archive parsing/extraction paths may be reachable for crafted tar input; the workflow publishes a packed artifact after integrity verification, so source/artifact compromise remains a relevant trust boundary.",
+      "remediationStatus": "No compatible patched npm CLI release identified. npm 12.2.3 declares tar ^7.5.22 and bundles tar 7.x; audited high fixes require tar 8.x, outside npm’s declared range. Do not force an override.",
+      "installedVersion": "7.5.22",
+      "observedBundledVersionInCurrentNodeModules": "7.5.22",
+      "lockfileResolvedVersion": "7.5.23",
+      "lockfileDependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > tar@7.5.23",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > tar@7.5.23",
+        "npm@12.2.3 > node-gyp@13.1.0 > tar@7.5.23",
+        "npm@12.2.3 > pacote@22.0.1 > tar@7.5.23"
+      ],
+      "actualRemainingExposure": "The npm CLI bundled tar parser/extractor remains within the affected version range. Standard release inputs are generated from the repository and the packed artifact is integrity-checked before publication; no untrusted network archive path was demonstrated in this workflow. A crafted repository artifact or compromised source/CI can still exercise archive handling, so the high advisories remain in scope."
+    },
+    {
+      "id": "GHSA-72fp-85cc-g945",
+      "url": "https://github.com/advisories/GHSA-72fp-85cc-g945",
+      "title": "node-tar crashes the process with an uncaught exception on a 4-byte zstd magic header when the Node runtime lacks native zstd",
+      "severity": "high",
+      "affectedPackage": "tar",
+      "auditResolvedVersion": "7.5.23",
+      "vulnerableRange": ">=7.5.22 <8.0.0",
+      "firstKnownFixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ],
+      "surface": "release-and-development-tooling",
+      "affectedFunctionality": "node-tar crashes the process with an uncaught exception on a 4-byte zstd magic header when the Node runtime lacks native zstd",
+      "executionContext": "npm CLI is installed as a root development dependency and invoked in CI for packing, Changesets publication, and registry verification. Vulnerable archive parsing/extraction paths may be reachable for crafted tar input; the workflow publishes a packed artifact after integrity verification, so source/artifact compromise remains a relevant trust boundary.",
+      "remediationStatus": "No compatible patched npm CLI release identified. npm 12.2.3 declares tar ^7.5.22 and bundles tar 7.x; audited high fixes require tar 8.x, outside npm’s declared range. Do not force an override.",
+      "installedVersion": "7.5.22",
+      "observedBundledVersionInCurrentNodeModules": "7.5.22",
+      "lockfileResolvedVersion": "7.5.23",
+      "lockfileDependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > tar@7.5.23",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > tar@7.5.23",
+        "npm@12.2.3 > node-gyp@13.1.0 > tar@7.5.23",
+        "npm@12.2.3 > pacote@22.0.1 > tar@7.5.23"
+      ],
+      "actualRemainingExposure": "The npm CLI bundled tar parser/extractor remains within the affected version range. Standard release inputs are generated from the repository and the packed artifact is integrity-checked before publication; no untrusted network archive path was demonstrated in this workflow. A crafted repository artifact or compromised source/CI can still exercise archive handling, so the high advisories remain in scope."
+    },
+    {
+      "id": "GHSA-7c32-79xj-j3jp",
+      "url": "https://github.com/advisories/GHSA-7c32-79xj-j3jp",
+      "title": "node-tar: A small archive exhausts memory or CPU through path-reservation bookkeeping",
+      "severity": "high",
+      "affectedPackage": "tar",
+      "auditResolvedVersion": "7.5.23",
+      "vulnerableRange": "<8.0.2",
+      "firstKnownFixedVersions": ["8.0.2"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ],
+      "surface": "release-and-development-tooling",
+      "affectedFunctionality": "node-tar: A small archive exhausts memory or CPU through path-reservation bookkeeping",
+      "executionContext": "npm CLI is installed as a root development dependency and invoked in CI for packing, Changesets publication, and registry verification. Vulnerable archive parsing/extraction paths may be reachable for crafted tar input; the workflow publishes a packed artifact after integrity verification, so source/artifact compromise remains a relevant trust boundary.",
+      "remediationStatus": "No compatible patched npm CLI release identified. npm 12.2.3 declares tar ^7.5.22 and bundles tar 7.x; audited high fixes require tar 8.x, outside npm’s declared range. Do not force an override.",
+      "installedVersion": "7.5.22",
+      "observedBundledVersionInCurrentNodeModules": "7.5.22",
+      "lockfileResolvedVersion": "7.5.23",
+      "lockfileDependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > tar@7.5.23",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > tar@7.5.23",
+        "npm@12.2.3 > node-gyp@13.1.0 > tar@7.5.23",
+        "npm@12.2.3 > pacote@22.0.1 > tar@7.5.23"
+      ],
+      "actualRemainingExposure": "The npm CLI bundled tar parser/extractor remains within the affected version range. Standard release inputs are generated from the repository and the packed artifact is integrity-checked before publication; no untrusted network archive path was demonstrated in this workflow. A crafted repository artifact or compromised source/CI can still exercise archive handling, so the high advisories remain in scope."
+    },
+    {
+      "id": "GHSA-98v3-7xjr-fg83",
+      "url": "https://github.com/advisories/GHSA-98v3-7xjr-fg83",
+      "title": "node-tar async extraction deadlocks permanently when an entry's linkpath is a hierarchical relative of its own path",
+      "severity": "high",
+      "affectedPackage": "tar",
+      "auditResolvedVersion": "7.5.23",
+      "vulnerableRange": ">=7.5.22 <8.0.0",
+      "firstKnownFixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ],
+      "surface": "release-and-development-tooling",
+      "affectedFunctionality": "node-tar async extraction deadlocks permanently when an entry's linkpath is a hierarchical relative of its own path",
+      "executionContext": "npm CLI is installed as a root development dependency and invoked in CI for packing, Changesets publication, and registry verification. Vulnerable archive parsing/extraction paths may be reachable for crafted tar input; the workflow publishes a packed artifact after integrity verification, so source/artifact compromise remains a relevant trust boundary.",
+      "remediationStatus": "No compatible patched npm CLI release identified. npm 12.2.3 declares tar ^7.5.22 and bundles tar 7.x; audited high fixes require tar 8.x, outside npm’s declared range. Do not force an override.",
+      "installedVersion": "7.5.22",
+      "observedBundledVersionInCurrentNodeModules": "7.5.22",
+      "lockfileResolvedVersion": "7.5.23",
+      "lockfileDependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > tar@7.5.23",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > tar@7.5.23",
+        "npm@12.2.3 > node-gyp@13.1.0 > tar@7.5.23",
+        "npm@12.2.3 > pacote@22.0.1 > tar@7.5.23"
+      ],
+      "actualRemainingExposure": "The npm CLI bundled tar parser/extractor remains within the affected version range. Standard release inputs are generated from the repository and the packed artifact is integrity-checked before publication; no untrusted network archive path was demonstrated in this workflow. A crafted repository artifact or compromised source/CI can still exercise archive handling, so the high advisories remain in scope."
+    },
+    {
+      "id": "GHSA-9hmx-4f52-v64x",
+      "url": "https://github.com/advisories/GHSA-9hmx-4f52-v64x",
+      "title": "node-tar: Decompression within the ratio limit is buffered in memory without backpressure, and zero-size entries queue without bound",
+      "severity": "high",
+      "affectedPackage": "tar",
+      "auditResolvedVersion": "7.5.23",
+      "vulnerableRange": "<8.0.0",
+      "firstKnownFixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ],
+      "surface": "release-and-development-tooling",
+      "affectedFunctionality": "node-tar: Decompression within the ratio limit is buffered in memory without backpressure, and zero-size entries queue without bound",
+      "executionContext": "This high-severity finding affects tar@7.5.23 resolved through the pinned npm@12.2.3 release-tool dependency paths. The package is used by release and development tooling, not the plugin's direct runtime dependencies. The release workflow parses locally produced and integrity-verified package archives; archive parser exposure remains a supply-chain risk.",
+      "remediationStatus": "No compatible npm CLI update identified: npm@12.2.3 and the current npm 11/10 release lines declare tar ^7.5.22; this advisory is fixed in tar 8.0.0, outside that declared range. No override is applied.",
+      "installedVersion": "7.5.22",
+      "observedBundledVersionInCurrentNodeModules": "7.5.22",
+      "lockfileResolvedVersion": "7.5.23",
+      "lockfileDependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > tar@7.5.23",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > tar@7.5.23",
+        "npm@12.2.3 > node-gyp@13.1.0 > tar@7.5.23",
+        "npm@12.2.3 > pacote@22.0.1 > tar@7.5.23"
+      ],
+      "actualRemainingExposure": "The affected tar parser is present in the pinned npm release tooling. Workflow inputs are repository-controlled and the artifact is hash-verified, which limits but does not eliminate exposure. No claim of remediation is made."
+    },
+    {
+      "id": "GHSA-c859-jr93-m5j4",
+      "url": "https://github.com/advisories/GHSA-c859-jr93-m5j4",
+      "title": "minimatch: minimatch.escape() output matches more or less than the literal input",
+      "severity": "moderate",
+      "affectedPackage": "minimatch",
+      "auditResolvedVersion": "10.2.6",
+      "vulnerableRange": ">=7.4.0 <=11.0.7",
+      "firstKnownFixedVersions": ["11.0.8"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled minimatch@10.2.5",
+        "npm@12.2.3 > bundled glob@13.0.6 > minimatch@10.2.5",
+        "npm@12.2.3 > bundled @npmcli/arborist@10.0.5 > minimatch@10.2.5",
+        "npm@12.2.3 > bundled libnpmdiff@9.0.5 > minimatch@10.2.5"
+      ],
+      "surface": "release-and-development-tooling",
+      "affectedFunctionality": "minimatch: minimatch.escape() output matches more or less than the literal input",
+      "executionContext": "Only the npm CLI toolchain; exposed when its glob or pattern matching functions process attacker-controlled patterns. Current release script inputs are repository-controlled; no plugin-runtime exposure found.",
+      "remediationStatus": "No compatible update within npm 12.2.3 declared dependency ranges found; fixed versions are next major for glob/minimatch.",
+      "installedVersion": "10.2.5",
+      "lockfileResolvedVersion": "10.2.6",
+      "lockfileDependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled minimatch@10.2.6",
+        "npm@12.2.3 > bundled glob@13.0.7 > minimatch@10.2.6",
+        "npm@12.2.3 > bundled @npmcli/arborist@10.0.5 > minimatch@10.2.6",
+        "npm@12.2.3 > bundled libnpmdiff@9.0.5 > minimatch@10.2.6"
+      ],
+      "actualRemainingExposure": "The vulnerable bundled matcher is present in the npm executable used by CI. Release package patterns are repository-controlled; no plugin-runtime reachability or attacker-controlled remote-pattern path was demonstrated. Affected tooling remains installed and executes during pack/publish operations."
+    },
+    {
+      "id": "GHSA-ffhw-4r4q-5cwv",
+      "url": "https://github.com/advisories/GHSA-ffhw-4r4q-5cwv",
+      "title": "node-tar: Global PAX extended header injects attacker-controlled linkpath into tar.Parser entries, bypassing strict-mode validation",
+      "severity": "high",
+      "affectedPackage": "tar",
+      "auditResolvedVersion": "7.5.23",
+      "vulnerableRange": "<8.0.0",
+      "firstKnownFixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ],
+      "surface": "release-and-development-tooling",
+      "affectedFunctionality": "node-tar: Global PAX extended header injects attacker-controlled linkpath into tar.Parser entries, bypassing strict-mode validation",
+      "executionContext": "npm CLI is installed as a root development dependency and invoked in CI for packing, Changesets publication, and registry verification. Vulnerable archive parsing/extraction paths may be reachable for crafted tar input; the workflow publishes a packed artifact after integrity verification, so source/artifact compromise remains a relevant trust boundary.",
+      "remediationStatus": "No compatible patched npm CLI release identified. npm 12.2.3 declares tar ^7.5.22 and bundles tar 7.x; audited high fixes require tar 8.x, outside npm’s declared range. Do not force an override.",
+      "installedVersion": "7.5.22",
+      "observedBundledVersionInCurrentNodeModules": "7.5.22",
+      "lockfileResolvedVersion": "7.5.23",
+      "lockfileDependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > tar@7.5.23",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > tar@7.5.23",
+        "npm@12.2.3 > node-gyp@13.1.0 > tar@7.5.23",
+        "npm@12.2.3 > pacote@22.0.1 > tar@7.5.23"
+      ],
+      "actualRemainingExposure": "The npm CLI bundled tar parser/extractor remains within the affected version range. Standard release inputs are generated from the repository and the packed artifact is integrity-checked before publication; no untrusted network archive path was demonstrated in this workflow. A crafted repository artifact or compromised source/CI can still exercise archive handling, so the high advisories remain in scope."
+    },
+    {
+      "id": "GHSA-g3hv-75wg-m249",
+      "url": "https://github.com/advisories/GHSA-g3hv-75wg-m249",
+      "title": "minimatch has potential denial of service via globparts amplification",
+      "severity": "moderate",
+      "affectedPackage": "minimatch",
+      "auditResolvedVersion": "10.2.6",
+      "vulnerableRange": ">=7.0.0 <11.0.1",
+      "firstKnownFixedVersions": ["11.0.1"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled minimatch@10.2.5",
+        "npm@12.2.3 > bundled glob@13.0.6 > minimatch@10.2.5",
+        "npm@12.2.3 > bundled @npmcli/arborist@10.0.5 > minimatch@10.2.5",
+        "npm@12.2.3 > bundled libnpmdiff@9.0.5 > minimatch@10.2.5"
+      ],
+      "surface": "release-and-development-tooling",
+      "affectedFunctionality": "minimatch has potential denial of service via globparts amplification",
+      "executionContext": "Only the npm CLI toolchain; exposed when its glob or pattern matching functions process attacker-controlled patterns. Current release script inputs are repository-controlled; no plugin-runtime exposure found.",
+      "remediationStatus": "No compatible update within npm 12.2.3 declared dependency ranges found; fixed versions are next major for glob/minimatch.",
+      "installedVersion": "10.2.5",
+      "lockfileResolvedVersion": "10.2.6",
+      "lockfileDependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled minimatch@10.2.6",
+        "npm@12.2.3 > bundled glob@13.0.7 > minimatch@10.2.6",
+        "npm@12.2.3 > bundled @npmcli/arborist@10.0.5 > minimatch@10.2.6",
+        "npm@12.2.3 > bundled libnpmdiff@9.0.5 > minimatch@10.2.6"
+      ],
+      "actualRemainingExposure": "The vulnerable bundled matcher is present in the npm executable used by CI. Release package patterns are repository-controlled; no plugin-runtime reachability or attacker-controlled remote-pattern path was demonstrated. Affected tooling remains installed and executes during pack/publish operations."
+    },
+    {
+      "id": "GHSA-gvrf-jx37-rjv5",
+      "url": "https://github.com/advisories/GHSA-gvrf-jx37-rjv5",
+      "title": "node-tar: Symlink linkpath escape check is lexical: '..' after an in-archive symlink creates symlinks outside the extraction directory",
+      "severity": "high",
+      "affectedPackage": "tar",
+      "auditResolvedVersion": "7.5.23",
+      "vulnerableRange": "<8.0.0",
+      "firstKnownFixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ],
+      "surface": "release-and-development-tooling",
+      "affectedFunctionality": "node-tar: Symlink linkpath escape check is lexical: '..' after an in-archive symlink creates symlinks outside the extraction directory",
+      "executionContext": "npm CLI is installed as a root development dependency and invoked in CI for packing, Changesets publication, and registry verification. Vulnerable archive parsing/extraction paths may be reachable for crafted tar input; the workflow publishes a packed artifact after integrity verification, so source/artifact compromise remains a relevant trust boundary.",
+      "remediationStatus": "No compatible patched npm CLI release identified. npm 12.2.3 declares tar ^7.5.22 and bundles tar 7.x; audited high fixes require tar 8.x, outside npm’s declared range. Do not force an override.",
+      "installedVersion": "7.5.22",
+      "observedBundledVersionInCurrentNodeModules": "7.5.22",
+      "lockfileResolvedVersion": "7.5.23",
+      "lockfileDependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > tar@7.5.23",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > tar@7.5.23",
+        "npm@12.2.3 > node-gyp@13.1.0 > tar@7.5.23",
+        "npm@12.2.3 > pacote@22.0.1 > tar@7.5.23"
+      ],
+      "actualRemainingExposure": "The npm CLI bundled tar parser/extractor remains within the affected version range. Standard release inputs are generated from the repository and the packed artifact is integrity-checked before publication; no untrusted network archive path was demonstrated in this workflow. A crafted repository artifact or compromised source/CI can still exercise archive handling, so the high advisories remain in scope."
+    },
+    {
+      "id": "GHSA-hqgx-p3r3-2cfg",
+      "url": "https://github.com/advisories/GHSA-hqgx-p3r3-2cfg",
+      "title": "node-tar: SymbolicLink extraction escapes the extraction directory on non-Windows hosts via a backslash separator differential",
+      "severity": "high",
+      "affectedPackage": "tar",
+      "auditResolvedVersion": "7.5.23",
+      "vulnerableRange": "<8.0.0",
+      "firstKnownFixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ],
+      "surface": "release-and-development-tooling",
+      "affectedFunctionality": "node-tar: SymbolicLink extraction escapes the extraction directory on non-Windows hosts via a backslash separator differential",
+      "executionContext": "npm CLI is installed as a root development dependency and invoked in CI for packing, Changesets publication, and registry verification. Vulnerable archive parsing/extraction paths may be reachable for crafted tar input; the workflow publishes a packed artifact after integrity verification, so source/artifact compromise remains a relevant trust boundary.",
+      "remediationStatus": "No compatible patched npm CLI release identified. npm 12.2.3 declares tar ^7.5.22 and bundles tar 7.x; audited high fixes require tar 8.x, outside npm’s declared range. Do not force an override.",
+      "installedVersion": "7.5.22",
+      "observedBundledVersionInCurrentNodeModules": "7.5.22",
+      "lockfileResolvedVersion": "7.5.23",
+      "lockfileDependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > tar@7.5.23",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > tar@7.5.23",
+        "npm@12.2.3 > node-gyp@13.1.0 > tar@7.5.23",
+        "npm@12.2.3 > pacote@22.0.1 > tar@7.5.23"
+      ],
+      "actualRemainingExposure": "The npm CLI bundled tar parser/extractor remains within the affected version range. Standard release inputs are generated from the repository and the packed artifact is integrity-checked before publication; no untrusted network archive path was demonstrated in this workflow. A crafted repository artifact or compromised source/CI can still exercise archive handling, so the high advisories remain in scope."
+    },
+    {
+      "id": "GHSA-hrxw-jjj6-2g2j",
+      "url": "https://github.com/advisories/GHSA-hrxw-jjj6-2g2j",
+      "title": "DOMPurify SAFE_FOR_TEMPLATES bypass: nested <form> makes a template expression reassemble when sanitized output is reparsed",
+      "severity": "high",
+      "affectedPackage": "dompurify",
+      "auditResolvedVersion": "3.4.17",
+      "vulnerableRange": "<3.5.0",
+      "firstKnownFixedVersions": ["3.5.0"],
+      "dependencyPaths": [
+        "payload-typeid-example > @payloadcms/ui@3.94.2 > @monaco-editor/react@4.7.0 > monaco-editor@0.58.0 > dompurify@3.4.17"
+      ],
+      "surface": "consumer-admin-runtime-via-upstream-monaco",
+      "installedVersion": "3.4.17",
+      "lockfileResolvedVersion": "3.4.17",
+      "remediationStatus": "No compatible patched version: monaco-editor@0.58.0 (latest stable) vendors DOMPurify 3.4.17 and does not import the npm dompurify package; a dompurify override does not change the vendored copy. Only monaco-editor 0.59.0 dev prereleases exist.",
+      "actualRemainingExposure": "Payload admin CodeEditor (@payloadcms/ui) loads monaco-editor at runtime in consumer admin UIs; the vendored DOMPurify sanitizer is only reached with SAFE_FOR_TEMPLATES enabled, which neither Monaco (default false, monaco-editor/dev/vs/editor-BvwSPmJN.js:94137) nor Payload sets to true. Not a published-plugin runtime path."
+    },
+    {
+      "id": "GHSA-jmj2-9c5q-vw73",
+      "url": "https://github.com/advisories/GHSA-jmj2-9c5q-vw73",
+      "title": "node-tar: Symlink linkpath containment bypass via entry paths ending in '/.'",
+      "severity": "high",
+      "affectedPackage": "tar",
+      "auditResolvedVersion": "7.5.23",
+      "vulnerableRange": ">=7.5.5 <8.0.0",
+      "firstKnownFixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ],
+      "surface": "release-and-development-tooling",
+      "affectedFunctionality": "node-tar: Symlink linkpath containment bypass via entry paths ending in '/.'",
+      "executionContext": "npm CLI is installed as a root development dependency and invoked in CI for packing, Changesets publication, and registry verification. Vulnerable archive parsing/extraction paths may be reachable for crafted tar input; the workflow publishes a packed artifact after integrity verification, so source/artifact compromise remains a relevant trust boundary.",
+      "remediationStatus": "No compatible patched npm CLI release identified. npm 12.2.3 declares tar ^7.5.22 and bundles tar 7.x; audited high fixes require tar 8.x, outside npm’s declared range. Do not force an override.",
+      "installedVersion": "7.5.22",
+      "observedBundledVersionInCurrentNodeModules": "7.5.22",
+      "lockfileResolvedVersion": "7.5.23",
+      "lockfileDependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > tar@7.5.23",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > tar@7.5.23",
+        "npm@12.2.3 > node-gyp@13.1.0 > tar@7.5.23",
+        "npm@12.2.3 > pacote@22.0.1 > tar@7.5.23"
+      ],
+      "actualRemainingExposure": "The npm CLI bundled tar parser/extractor remains within the affected version range. Standard release inputs are generated from the repository and the packed artifact is integrity-checked before publication; no untrusted network archive path was demonstrated in this workflow. A crafted repository artifact or compromised source/CI can still exercise archive handling, so the high advisories remain in scope."
+    },
+    {
+      "id": "GHSA-mhqm-9wj8-w7r4",
+      "url": "https://github.com/advisories/GHSA-mhqm-9wj8-w7r4",
+      "title": "node-tar: Symlink containment bypass via nested symlink + '..' (lexical linkpath check)",
+      "severity": "high",
+      "affectedPackage": "tar",
+      "auditResolvedVersion": "7.5.23",
+      "vulnerableRange": "<8.0.0",
+      "firstKnownFixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ],
+      "surface": "release-and-development-tooling",
+      "affectedFunctionality": "node-tar: Symlink containment bypass via nested symlink + '..' (lexical linkpath check)",
+      "executionContext": "npm CLI is installed as a root development dependency and invoked in CI for packing, Changesets publication, and registry verification. Vulnerable archive parsing/extraction paths may be reachable for crafted tar input; the workflow publishes a packed artifact after integrity verification, so source/artifact compromise remains a relevant trust boundary.",
+      "remediationStatus": "No compatible patched npm CLI release identified. npm 12.2.3 declares tar ^7.5.22 and bundles tar 7.x; audited high fixes require tar 8.x, outside npm’s declared range. Do not force an override.",
+      "installedVersion": "7.5.22",
+      "observedBundledVersionInCurrentNodeModules": "7.5.22",
+      "lockfileResolvedVersion": "7.5.23",
+      "lockfileDependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > tar@7.5.23",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > tar@7.5.23",
+        "npm@12.2.3 > node-gyp@13.1.0 > tar@7.5.23",
+        "npm@12.2.3 > pacote@22.0.1 > tar@7.5.23"
+      ],
+      "actualRemainingExposure": "The npm CLI bundled tar parser/extractor remains within the affected version range. Standard release inputs are generated from the repository and the packed artifact is integrity-checked before publication; no untrusted network archive path was demonstrated in this workflow. A crafted repository artifact or compromised source/CI can still exercise archive handling, so the high advisories remain in scope."
+    },
+    {
+      "id": "GHSA-mpg7-vg3p-wc3m",
+      "url": "https://github.com/advisories/GHSA-mpg7-vg3p-wc3m",
+      "title": "node-tar: Newline injection in PAX extended-header records enables entry-attribute forgery (path overwrite → npm postinstall RCE on Windows)",
+      "severity": "high",
+      "affectedPackage": "tar",
+      "auditResolvedVersion": "7.5.23",
+      "vulnerableRange": "<8.0.0",
+      "firstKnownFixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ],
+      "surface": "release-and-development-tooling",
+      "affectedFunctionality": "node-tar: Newline injection in PAX extended-header records enables entry-attribute forgery (path overwrite → npm postinstall RCE on Windows)",
+      "executionContext": "npm CLI is installed as a root development dependency and invoked in CI for packing, Changesets publication, and registry verification. Vulnerable archive parsing/extraction paths may be reachable for crafted tar input; the workflow publishes a packed artifact after integrity verification, so source/artifact compromise remains a relevant trust boundary.",
+      "remediationStatus": "No compatible patched npm CLI release identified. npm 12.2.3 declares tar ^7.5.22 and bundles tar 7.x; audited high fixes require tar 8.x, outside npm’s declared range. Do not force an override.",
+      "installedVersion": "7.5.22",
+      "observedBundledVersionInCurrentNodeModules": "7.5.22",
+      "lockfileResolvedVersion": "7.5.23",
+      "lockfileDependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > tar@7.5.23",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > tar@7.5.23",
+        "npm@12.2.3 > node-gyp@13.1.0 > tar@7.5.23",
+        "npm@12.2.3 > pacote@22.0.1 > tar@7.5.23"
+      ],
+      "actualRemainingExposure": "The npm CLI bundled tar parser/extractor remains within the affected version range. Standard release inputs are generated from the repository and the packed artifact is integrity-checked before publication; no untrusted network archive path was demonstrated in this workflow. A crafted repository artifact or compromised source/CI can still exercise archive handling, so the high advisories remain in scope."
+    },
+    {
+      "id": "GHSA-p96f-8xj2-g85p",
+      "url": "https://github.com/advisories/GHSA-p96f-8xj2-g85p",
+      "title": "node-tar: ReadEntry pending PAX size reapplication permits metadata-body file smuggling ",
+      "severity": "moderate",
+      "affectedPackage": "tar",
+      "auditResolvedVersion": "7.5.23",
+      "vulnerableRange": ">=7.0.0 <8.0.0",
+      "firstKnownFixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ],
+      "surface": "release-and-development-tooling",
+      "affectedFunctionality": "node-tar: ReadEntry pending PAX size reapplication permits metadata-body file smuggling ",
+      "executionContext": "npm CLI is installed as a root development dependency and invoked in CI for packing, Changesets publication, and registry verification. Vulnerable archive parsing/extraction paths may be reachable for crafted tar input; the workflow publishes a packed artifact after integrity verification, so source/artifact compromise remains a relevant trust boundary.",
+      "remediationStatus": "No compatible patched npm CLI release identified. npm 12.2.3 declares tar ^7.5.22 and bundles tar 7.x; audited high fixes require tar 8.x, outside npm’s declared range. Do not force an override.",
+      "installedVersion": "7.5.22",
+      "observedBundledVersionInCurrentNodeModules": "7.5.22",
+      "lockfileResolvedVersion": "7.5.23",
+      "lockfileDependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > tar@7.5.23",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > tar@7.5.23",
+        "npm@12.2.3 > node-gyp@13.1.0 > tar@7.5.23",
+        "npm@12.2.3 > pacote@22.0.1 > tar@7.5.23"
+      ],
+      "actualRemainingExposure": "The npm CLI bundled tar parser/extractor remains within the affected version range. Standard release inputs are generated from the repository and the packed artifact is integrity-checked before publication; no untrusted network archive path was demonstrated in this workflow. A crafted repository artifact or compromised source/CI can still exercise archive handling, so the high advisories remain in scope."
+    },
+    {
+      "id": "GHSA-ph3c-p786-j4rp",
+      "url": "https://github.com/advisories/GHSA-ph3c-p786-j4rp",
+      "title": "node-tar: Non-finite PAX size (Infinity) bypasses validation, causing extraction entry loss and an uncaught exception when re-packing",
+      "severity": "high",
+      "affectedPackage": "tar",
+      "auditResolvedVersion": "7.5.23",
+      "vulnerableRange": ">=7.0.0 <7.5.24",
+      "firstKnownFixedVersions": ["7.5.24"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ],
+      "surface": "release-and-development-tooling",
+      "affectedFunctionality": "node-tar: Non-finite PAX size (Infinity) bypasses validation, causing extraction entry loss and an uncaught exception when re-packing",
+      "executionContext": "npm CLI is installed as a root development dependency and invoked in CI for packing, Changesets publication, and registry verification. Vulnerable archive parsing/extraction paths may be reachable for crafted tar input; the workflow publishes a packed artifact after integrity verification, so source/artifact compromise remains a relevant trust boundary.",
+      "remediationStatus": "No compatible patched npm CLI release identified. npm 12.2.3 declares tar ^7.5.22 and bundles tar 7.x; audited high fixes require tar 8.x, outside npm’s declared range. Do not force an override.",
+      "installedVersion": "7.5.22",
+      "observedBundledVersionInCurrentNodeModules": "7.5.22",
+      "lockfileResolvedVersion": "7.5.23",
+      "lockfileDependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > tar@7.5.23",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > tar@7.5.23",
+        "npm@12.2.3 > node-gyp@13.1.0 > tar@7.5.23",
+        "npm@12.2.3 > pacote@22.0.1 > tar@7.5.23"
+      ],
+      "actualRemainingExposure": "The npm CLI bundled tar parser/extractor remains within the affected version range. Standard release inputs are generated from the repository and the packed artifact is integrity-checked before publication; no untrusted network archive path was demonstrated in this workflow. A crafted repository artifact or compromised source/CI can still exercise archive handling, so the high advisories remain in scope."
+    },
+    {
+      "id": "GHSA-qm7q-q8h9-jg8q",
+      "url": "https://github.com/advisories/GHSA-qm7q-q8h9-jg8q",
+      "title": "DOMPurify: SAFE_FOR_TEMPLATES bypass: template expressions reassemble when sanitized output is reparsed (nested <form> and orphaned end tags)",
+      "severity": "moderate",
+      "affectedPackage": "dompurify",
+      "auditResolvedVersion": "3.4.17",
+      "vulnerableRange": "<3.4.18",
+      "firstKnownFixedVersions": ["3.4.18"],
+      "dependencyPaths": [
+        "payload-typeid-example > @payloadcms/ui@3.94.2 > @monaco-editor/react@4.7.0 > monaco-editor@0.58.0 > dompurify@3.4.17"
+      ],
+      "surface": "consumer-admin-runtime-via-upstream-monaco",
+      "installedVersion": "3.4.17",
+      "lockfileResolvedVersion": "3.4.17",
+      "remediationStatus": "Same as GHSA-hrxw-jjj6-2g2j: vendored copy inside monaco-editor@0.58.0; no compatible stable remediation.",
+      "actualRemainingExposure": "Same as GHSA-hrxw-jjj6-2g2j: SAFE_FOR_TEMPLATES is not enabled by Monaco or Payload."
+    },
+    {
+      "id": "GHSA-qv2w-fc3h-pm27",
+      "url": "https://github.com/advisories/GHSA-qv2w-fc3h-pm27",
+      "title": "node-tar: Archive framing differential from PAX size still being applied to GNU/PAX meta entries via ReadEntry and related size/precedence inconsistencies",
+      "severity": "high",
+      "affectedPackage": "tar",
+      "auditResolvedVersion": "7.5.23",
+      "vulnerableRange": "<8.0.0",
+      "firstKnownFixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ],
+      "surface": "release-and-development-tooling",
+      "affectedFunctionality": "node-tar: Archive framing differential from PAX size still being applied to GNU/PAX meta entries via ReadEntry and related size/precedence inconsistencies",
+      "executionContext": "npm CLI is installed as a root development dependency and invoked in CI for packing, Changesets publication, and registry verification. Vulnerable archive parsing/extraction paths may be reachable for crafted tar input; the workflow publishes a packed artifact after integrity verification, so source/artifact compromise remains a relevant trust boundary.",
+      "remediationStatus": "No compatible patched npm CLI release identified. npm 12.2.3 declares tar ^7.5.22 and bundles tar 7.x; audited high fixes require tar 8.x, outside npm’s declared range. Do not force an override.",
+      "installedVersion": "7.5.22",
+      "observedBundledVersionInCurrentNodeModules": "7.5.22",
+      "lockfileResolvedVersion": "7.5.23",
+      "lockfileDependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > tar@7.5.23",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > tar@7.5.23",
+        "npm@12.2.3 > node-gyp@13.1.0 > tar@7.5.23",
+        "npm@12.2.3 > pacote@22.0.1 > tar@7.5.23"
+      ],
+      "actualRemainingExposure": "The npm CLI bundled tar parser/extractor remains within the affected version range. Standard release inputs are generated from the repository and the packed artifact is integrity-checked before publication; no untrusted network archive path was demonstrated in this workflow. A crafted repository artifact or compromised source/CI can still exercise archive handling, so the high advisories remain in scope."
+    },
+    {
+      "id": "GHSA-qxr8-q827-836c",
+      "url": "https://github.com/advisories/GHSA-qxr8-q827-836c",
+      "title": "Glob : `ignore` patterns lack the braceExpandMax limit applied to `pattern`",
+      "severity": "moderate",
+      "affectedPackage": "glob",
+      "auditResolvedVersion": "13.0.7",
+      "vulnerableRange": ">=13.0.5 <=14.0.5",
+      "firstKnownFixedVersions": ["14.0.6"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency glob@13.0.6"
+      ],
+      "surface": "release-and-development-tooling",
+      "affectedFunctionality": "Glob : `ignore` patterns lack the braceExpandMax limit applied to `pattern`",
+      "executionContext": "Only the npm CLI toolchain; exposed when its glob or pattern matching functions process attacker-controlled patterns. Current release script inputs are repository-controlled; no plugin-runtime exposure found.",
+      "remediationStatus": "No compatible update within npm 12.2.3 declared dependency ranges found; fixed versions are next major for glob/minimatch.",
+      "installedVersion": "13.0.6",
+      "lockfileResolvedVersion": "13.0.7",
+      "lockfileDependencyPaths": ["@klnap/payload-typeid (devDependency npm@12.2.3) > glob@13.0.7"],
+      "actualRemainingExposure": "The vulnerable bundled matcher is present in the npm executable used by CI. Release package patterns are repository-controlled; no plugin-runtime reachability or attacker-controlled remote-pattern path was demonstrated. Affected tooling remains installed and executes during pack/publish operations."
+    },
+    {
+      "id": "GHSA-rgjp-p5j7-w36x",
+      "url": "https://github.com/advisories/GHSA-rgjp-p5j7-w36x",
+      "title": "node-tar parses PAX extended headers by newline-splitting instead of length-delimiting, causing record dropping and forged-field injection",
+      "severity": "high",
+      "affectedPackage": "tar",
+      "auditResolvedVersion": "7.5.23",
+      "vulnerableRange": ">=7.5.0 <8.0.0",
+      "firstKnownFixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ],
+      "surface": "release-and-development-tooling",
+      "affectedFunctionality": "node-tar parses PAX extended headers by newline-splitting instead of length-delimiting, causing record dropping and forged-field injection",
+      "executionContext": "npm CLI is installed as a root development dependency and invoked in CI for packing, Changesets publication, and registry verification. Vulnerable archive parsing/extraction paths may be reachable for crafted tar input; the workflow publishes a packed artifact after integrity verification, so source/artifact compromise remains a relevant trust boundary.",
+      "remediationStatus": "No compatible patched npm CLI release identified. npm 12.2.3 declares tar ^7.5.22 and bundles tar 7.x; audited high fixes require tar 8.x, outside npm’s declared range. Do not force an override.",
+      "installedVersion": "7.5.22",
+      "observedBundledVersionInCurrentNodeModules": "7.5.22",
+      "lockfileResolvedVersion": "7.5.23",
+      "lockfileDependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > tar@7.5.23",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > tar@7.5.23",
+        "npm@12.2.3 > node-gyp@13.1.0 > tar@7.5.23",
+        "npm@12.2.3 > pacote@22.0.1 > tar@7.5.23"
+      ],
+      "actualRemainingExposure": "The npm CLI bundled tar parser/extractor remains within the affected version range. Standard release inputs are generated from the repository and the packed artifact is integrity-checked before publication; no untrusted network archive path was demonstrated in this workflow. A crafted repository artifact or compromised source/CI can still exercise archive handling, so the high advisories remain in scope."
+    },
+    {
+      "id": "GHSA-wpwg-r92p-fjjh",
+      "url": "https://github.com/advisories/GHSA-wpwg-r92p-fjjh",
+      "title": "node-tar: Incomplete NUL-byte truncation in ustar, GNU, and PAX names causes name differentials and async crashes",
+      "severity": "high",
+      "affectedPackage": "tar",
+      "auditResolvedVersion": "7.5.23",
+      "vulnerableRange": "<8.0.0",
+      "firstKnownFixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ],
+      "surface": "release-and-development-tooling",
+      "affectedFunctionality": "node-tar: Incomplete NUL-byte truncation in ustar, GNU, and PAX names causes name differentials and async crashes",
+      "executionContext": "npm CLI is installed as a root development dependency and invoked in CI for packing, Changesets publication, and registry verification. Vulnerable archive parsing/extraction paths may be reachable for crafted tar input; the workflow publishes a packed artifact after integrity verification, so source/artifact compromise remains a relevant trust boundary.",
+      "remediationStatus": "No compatible patched npm CLI release identified. npm 12.2.3 declares tar ^7.5.22 and bundles tar 7.x; audited high fixes require tar 8.x, outside npm’s declared range. Do not force an override.",
+      "installedVersion": "7.5.22",
+      "observedBundledVersionInCurrentNodeModules": "7.5.22",
+      "lockfileResolvedVersion": "7.5.23",
+      "lockfileDependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > tar@7.5.23",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > tar@7.5.23",
+        "npm@12.2.3 > node-gyp@13.1.0 > tar@7.5.23",
+        "npm@12.2.3 > pacote@22.0.1 > tar@7.5.23"
+      ],
+      "actualRemainingExposure": "The npm CLI bundled tar parser/extractor remains within the affected version range. Standard release inputs are generated from the repository and the packed artifact is integrity-checked before publication; no untrusted network archive path was demonstrated in this workflow. A crafted repository artifact or compromised source/CI can still exercise archive handling, so the high advisories remain in scope."
+    },
+    {
+      "id": "GHSA-xm6h-2993-3ch9",
+      "url": "https://github.com/advisories/GHSA-xm6h-2993-3ch9",
+      "title": "node-tar PathReservations.getDirs() quadratic memory amplification via unbounded symlink linkpath depth — uncatchable OOM process kill",
+      "severity": "high",
+      "affectedPackage": "tar",
+      "auditResolvedVersion": "7.5.23",
+      "vulnerableRange": "<8.0.0",
+      "firstKnownFixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ],
+      "surface": "release-and-development-tooling",
+      "affectedFunctionality": "node-tar PathReservations.getDirs() quadratic memory amplification via unbounded symlink linkpath depth — uncatchable OOM process kill",
+      "executionContext": "This high-severity finding affects tar@7.5.23 resolved through the pinned npm@12.2.3 release-tool dependency paths. The package is used by release and development tooling, not the plugin's direct runtime dependencies. The release workflow parses locally produced and integrity-verified package archives; archive parser exposure remains a supply-chain risk.",
+      "remediationStatus": "No compatible npm CLI update identified: npm@12.2.3 and the current npm 11/10 release lines declare tar ^7.5.22; this advisory is fixed in tar 8.0.0, outside that declared range. No override is applied.",
+      "installedVersion": "7.5.22",
+      "observedBundledVersionInCurrentNodeModules": "7.5.22",
+      "lockfileResolvedVersion": "7.5.23",
+      "lockfileDependencyPaths": [
+        "@klnap/payload-typeid (devDependency npm@12.2.3) > tar@7.5.23",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > tar@7.5.23",
+        "npm@12.2.3 > node-gyp@13.1.0 > tar@7.5.23",
+        "npm@12.2.3 > pacote@22.0.1 > tar@7.5.23"
+      ],
+      "actualRemainingExposure": "The affected tar parser is present in the pinned npm release tooling. Workflow inputs are repository-controlled and the artifact is hash-verified, which limits but does not eliminate exposure. No claim of remediation is made."
+    }
+  ],
+  "notes": [
+    "Audit counts are unique advisories: 26 across 5 package names; 20 high, 6 moderate.",
+    "The 20 excepted high findings are 19 tar advisories in the npm@12.2.3 bundled release-tool graph at lock-resolved tar@7.5.23 and one DOMPurify advisory vendored by monaco-editor@0.58.0 in the Payload admin graph. happy-dom is no longer excepted: it is overridden to 21.0.4.",
+    "The six moderate findings are not excepted and are not gated by bun audit --audit-level=high; they are baseline-compared exactly."
+  ],
+  "securitySurfaces": [
+    {
+      "surface": "published plugin runtime",
+      "result": "No runtime dependencies; this does not remove peer consumer risk."
+    },
+    {
+      "surface": "npm release/development tooling",
+      "result": "npm@12.2.3 bundles tar@7.5.22 within its declared tar ^7.5.22 range; tar 8 is outside that range and is not applied."
+    },
+    {
+      "surface": "Payload admin code editor",
+      "result": "monaco-editor@0.58.0 vendors DOMPurify 3.4.17; consumer-side runtime exposure of the upstream admin, not plugin code."
+    }
+  ]
+}
