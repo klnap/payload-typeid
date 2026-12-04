@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.16
+
+### Patch Changes
+
+- ed3d98d: Add the package author and update the README verification status for the PostgreSQL migration checks.
+
 ## 0.3.15
 
 ### Patch Changes
