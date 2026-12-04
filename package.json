@@ -1,6 +1,6 @@
 {
   "name": "@klnap/payload-typeid",
-  "version": "0.3.14",
+  "version": "0.3.15",
   "description": "TypeID identifiers for Payload CMS, as primary IDs or secondary semantic identity.",
   "type": "module",
   "private": false,
