@@ -39,6 +39,8 @@ npm install @klnap/payload-typeid
 
 Choose Primary when TypeID should be Payload's native ID. Managed collections require the PostgreSQL adapter setting `idType: "uuid"`. This setting is adapter-wide: `@payloadcms/db-postgres` uses it as the default ID type for every collection. Unmanaged collections and collections with `custom.typeId: false` also get UUID native IDs. Plan for this before choosing Primary. Plugin database integration handles TypeID storage.
 
+Excerpt from the Payload configuration:
+
 ```ts
 import { postgresAdapter } from "@payloadcms/db-postgres";
 import { typeId } from "@klnap/payload-typeid";
@@ -53,6 +55,8 @@ plugins: [typeId()],
 ### Secondary
 
 Choose Secondary to retain native IDs and relationships. `findByID()` and routes stay native; the indexed `type_id` supports TypeID lookups.
+
+Excerpt from the Payload configuration:
 
 ```ts
 import { typeId } from "@klnap/payload-typeid";
@@ -103,7 +107,7 @@ typeId({
 });
 ```
 
-A collection's own setting is set with `custom.typeId`:
+A collection's own setting is set with `custom.typeId`. This excerpt assumes `CollectionConfig` is imported from `payload`:
 
 ```ts
 export const Articles: CollectionConfig = {
