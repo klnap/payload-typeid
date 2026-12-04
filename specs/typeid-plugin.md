@@ -88,7 +88,7 @@ Historical Payload version rows need the same document `type_id` in their `versi
 
 ### Secondary strategy adoption
 
-Secondary adoption preserves native IDs and relationships, but requires staged schema and data changes. The executable operator procedure, Payload CLI caveats, backfill behavior, and recovery steps are in [`MIGRATING.md`](../MIGRATING.md). Its essential constraints are:
+Secondary adoption preserves native IDs and relationships, but requires staged schema and data changes. The executable operator procedure, Payload CLI caveats, backfill behavior, and recovery steps are in [`README.md`](../README.md#existing-database-adoption). Its essential constraints are:
 
 - Stop application writes, workers, scheduled jobs, and imports during the migration. Online migration is unsupported.
 - First add nullable `type_id` and (for versioned collections) nullable `version_type_id` columns through a reviewed application-owned Payload migration. The migration config should model the temporary field without registering the plugin; do not make columns required before backfill.

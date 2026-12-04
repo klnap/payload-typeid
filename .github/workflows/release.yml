@@ -164,7 +164,7 @@ jobs:
           const tarballSha512 = createHash("sha512").update(bytes).digest("hex");
           appendFileSync(process.env.GITHUB_OUTPUT, `tarball-sha512=${tarballSha512}\n`);
           const files = execFileSync("tar", ["-tzf", tarball], { encoding: "utf8" }).trim().split("\n");
-          const allowed = new Set(["package/package.json", "package/README.md", "package/MIGRATING.md", "package/CHANGELOG.md", "package/LICENSE", "package/PERFORMANCE.md", "package/migrations/backfill-secondary.mjs", "package/dist/index.js", "package/dist/index.js.map", "package/dist/index.d.ts"]);
+          const allowed = new Set(["package/package.json", "package/README.md", "package/CHANGELOG.md", "package/LICENSE", "package/PERFORMANCE.md", "package/migrations/backfill-secondary.mjs", "package/dist/index.js", "package/dist/index.js.map", "package/dist/index.d.ts"]);
           if (files.length !== allowed.size || new Set(files).size !== files.length || files.some((file) => !allowed.has(file))) {
             throw new Error(`Tarball file set does not match the package allowlist: ${files.join(", ")}`);
           }

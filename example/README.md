@@ -21,7 +21,7 @@ This starts the default primary strategy. To inspect the secondary strategy, sta
 TYPEID_STRATEGY=secondary bun run dev
 ```
 
-The secondary demo uses PostgreSQL serial IDs in its isolated `typeid_secondary_playground` schema and adds the `type_id` field. On startup, its playground-only preparation command pushes the demo schema, resumes the packaged backfill for that isolated schema, and applies requiredness before starting Payload. This convenience is only for the disposable playground; use the explicit staged procedure in `MIGRATING.md` for real applications. The primary demo keeps its existing UUID schema. Each schema is separate; the playground does not migrate one strategy into the other.
+The secondary demo uses PostgreSQL serial IDs in its isolated `typeid_secondary_playground` schema and adds the `type_id` field. On startup, its playground-only preparation command pushes the demo schema, resumes the packaged backfill for that isolated schema, and applies requiredness before starting Payload. This convenience is only for the disposable playground; use the explicit staged procedure in the [Existing-database adoption](../README.md#existing-database-adoption) section of `README.md` for real applications. The primary demo keeps its existing UUID schema. Each schema is separate; the playground does not migrate one strategy into the other.
 
 Admin: <http://127.0.0.1:4300/admin> · Record and ID inspection: <http://127.0.0.1:4300/> · Utilities: <http://127.0.0.1:4300/ids>
 
@@ -42,4 +42,4 @@ The Compose project runs PostgreSQL only. Its dedicated named volume persists ac
 
 ## Limitations
 
-Primary mode demonstrates PostgreSQL guard installation. Secondary mode demonstrates the additional field on a fresh isolated serial-ID schema. Existing-project adoption uses the staged [migration guide](../MIGRATING.md); the playground's automatic preparation is only for its disposable schema. The app does not configure external services.
+Primary mode demonstrates PostgreSQL guard installation. Secondary mode demonstrates the additional field on a fresh isolated serial-ID schema. Existing-project adoption uses the staged [Existing-database adoption](../README.md#existing-database-adoption) section; the playground's automatic preparation is only for its disposable schema. The app does not configure external services.

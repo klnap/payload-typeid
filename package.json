@@ -18,7 +18,6 @@
     "dist/index.d.ts",
     "migrations/backfill-secondary.mjs",
     "README.md",
-    "MIGRATING.md",
     "PERFORMANCE.md",
     "CHANGELOG.md",
     "LICENSE"
