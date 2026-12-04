@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.15
+
+### Patch Changes
+
+- 228ada3: Document the local `payload migrate` verification for the Primary strategy and for the npm-installed package, and correct the verification status.
+
 ## 0.3.14
 
 ### Patch Changes
