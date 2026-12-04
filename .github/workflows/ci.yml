@@ -55,18 +55,18 @@ jobs:
         if: >-
           github.event_name == 'push' ||
           (github.event.pull_request.head.repo.full_name == github.repository &&
-          (github.event.pull_request.head.ref == 'docs/readme-0.3.13' ||
+          (github.event.pull_request.head.ref == 'docs/readme-0.3.14' ||
           startsWith(github.event.pull_request.head.ref, 'changeset-release/')))
         env:
-          SECURITY_EXCEPTION_RELEASE: 0.3.13
+          SECURITY_EXCEPTION_RELEASE: 0.3.14
           SECURITY_AUDIT_OUTPUT: ${{ runner.temp }}/payload-typeid-security-audit.json
         run: bun run audit:security
 
-      - name: Run the unexcepted high-severity audit outside the 0.3.13 release path
+      - name: Run the unexcepted high-severity audit outside the 0.3.14 release path
         if: >-
           github.event_name == 'pull_request' &&
           (github.event.pull_request.head.repo.full_name != github.repository ||
-          (github.event.pull_request.head.ref != 'docs/readme-0.3.13' &&
+          (github.event.pull_request.head.ref != 'docs/readme-0.3.14' &&
           !startsWith(github.event.pull_request.head.ref, 'changeset-release/')))
         run: bun audit --audit-level=high
 
