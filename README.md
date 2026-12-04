@@ -88,7 +88,7 @@ Keep the adapter's native ID type. Secondary does not require `idType: "uuid"`. 
    });
    ```
 
-3. Create the schema with your Payload migration workflow, then start the app. Startup validates the schema and installs the PostgreSQL guards. The `payload migrate` step is confirmed for Primary (`uuid`) and for Secondary with serial IDs in local runs, not CI; see [Verification status](#verification-status).
+3. Create the schema with your Payload migration workflow, then start the app. Startup validates the schema and installs the PostgreSQL guards. The `payload migrate` step is confirmed for Primary (`uuid`) and for Secondary with serial or UUID IDs in local runs, not CI; see [Verification status](#verification-status).
 
 ## Configuration
 
@@ -221,7 +221,7 @@ Secondary adoption preserves native IDs and relations, but it is a staged schema
 1. Make a backup or recovery point and test restoring it into an isolated database. `pg_restore --list` checks an archive's contents but does not prove a successful restore.
 2. Record native IDs and types, relationships/foreign keys, business data, publication state, and version counts so they can be compared after migration.
 3. Decide each collection's final prefix and physical table names (`dbName`, schema, and version table). Prefer explicit prefixes for identifiers used externally.
-4. Generate and review migrations with the application's Payload version. Verify the generated SQL and snapshot for your installed adapter before applying them. The `payload migrate` application step is confirmed for Primary (`uuid`) and for Secondary with serial IDs in local runs, not CI; see [Verification status](#verification-status).
+4. Generate and review migrations with the application's Payload version. Verify the generated SQL and snapshot for your installed adapter before applying them. The `payload migrate` application step is confirmed for Primary (`uuid`) and for Secondary with serial or UUID IDs in local runs, not CI; see [Verification status](#verification-status).
 
 Payload's PostgreSQL schema builder omits `NOT NULL` for fields with conditional Admin visibility. Secondary hides `type_id` on create and shows it read-only on later document forms, so the plugin uses the adapter's schema hooks to mark document and version identity columns required. The hook supports the `rawTables` schema path and the completed Drizzle schema path used by older Payload releases. Review generated migrations and future schema changes as usual. Do not make manual SQL edits that leave migration snapshots inconsistent.
 
@@ -300,9 +300,9 @@ Before reopening writes, verify that native lookups and relationships still work
 
 ### Verification status
 
-Confirmed in local runs of the `tests/fixtures/native-migrations` procedure (not CI). Each run used a consumer project outside the repository that installed `@klnap/payload-typeid@0.3.14` from the npm registry, with Payload 3.94.2, `@payloadcms/db-postgres` 3.94.2, PostgreSQL 16 (`postgres:16-alpine`), and Node 26.13.1. `payload migrate` applied a generated initial migration and a later schema migration, and the fixture checks passed after each migration and after restart. Confirmed for the Primary strategy with `idType: "uuid"`, and for the Secondary strategy with serial native IDs. The checks cover the schema, relationships, and version rows (see `tests/fixtures/native-migrations/verify.mjs`).
+Confirmed in local runs of the `tests/fixtures/native-migrations` procedure (not CI). Each run used a consumer project outside the repository that installed `@klnap/payload-typeid@0.3.15` from the npm registry, with Payload 3.94.2, `@payloadcms/db-postgres` 3.94.2, PostgreSQL 16 (`postgres:16-alpine`), and Node 26.13.1. `payload migrate` applied a generated initial migration and a later schema migration, and the fixture checks passed after each migration and after restart. Confirmed for the Primary strategy with `idType: "uuid"`, and for the Secondary strategy with serial and UUID native IDs. The checks cover the schema, relationships, and version rows (see `tests/fixtures/native-migrations/verify.mjs`).
 
-Not confirmed: CI coverage (no CI job runs `payload migrate`), UUID native IDs under the Secondary strategy, other Payload versions, the Node 22.14 minimum, `payload migrate:down`, guard and trigger behavior, and production databases. The integration suite directly exercised equivalent PostgreSQL DDL and the packaged backfill; that is not an end-to-end CLI migration test. Confirm the application-owned migration in your application and toolchain before production use.
+Not confirmed: CI coverage (no CI job runs `payload migrate`), other Payload versions, the Node 22.14 minimum, `payload migrate:down`, guard and trigger behavior, and production databases. The integration suite directly exercised equivalent PostgreSQL DDL and the packaged backfill; that is not an end-to-end CLI migration test. Confirm the application-owned migration in your application and toolchain before production use.
 
 Other verified coverage:
 
