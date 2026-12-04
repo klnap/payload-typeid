@@ -187,6 +187,28 @@ const approvedPolicies = {
     highAdvisoryIds: approvedHighAdvisoryIds14,
     highCountsByPackage: { dompurify: 1, tar: 19 },
   },
+  "0.3.15": {
+    sourceVersion: "0.3.14",
+    approvedAt: "2026-12-04T12:00:00.000Z",
+    expiresAt: "2026-12-18T00:00:00.000Z",
+    authorizationRecord:
+      "The owner approved a scoped, temporary 0.3.15 exception on 2026-12-04 for the same upstream-blocked tar and DOMPurify high advisories as 0.3.14, carried by the README verification-status patch release. It expires no later than 2026-12-18T00:00:00.000Z; merge remains subject to repository branch protection.",
+    changesetPath: ".changeset/quiet-readme-verification.md",
+    changesetSha256: "2ec51c9b95db3c3a7b0890ad2643935dd2a789b85caa0232e2aae09e3ff715b3",
+    auditPath: "security/audit-results/0.3.15-final-live.json",
+    rawStderrPath: "security/audit-results/0.3.15-final-live.stderr",
+    rawExitCodePath: "security/audit-results/0.3.15-final-live.exit-code",
+    inventoryPath: "artifacts/dependency-advisories-0.3.15.json",
+    auditSha256: "835140966055e217bbec02e2626422479d7962232ac3f76d52d2b0430061e093",
+    inventorySha256: "cb57cc25170b7600971b8e454beb5dcbf4c88e45843cc638e43e82f2206e2abd",
+    lockSha256: "b90d60581224a2160177456232f277e03981e0b1439742c0df98bd95801b118a",
+    uniqueAdvisories: 26,
+    high: 20,
+    moderate: 6,
+    happyDomVersion: "21.0.4",
+    highAdvisoryIds: approvedHighAdvisoryIds14,
+    highCountsByPackage: { dompurify: 1, tar: 19 },
+  },
 } as const;
 const ghsaPattern =
   /^GHSA-[23456789CFGHJMPQRVWX]{4}-[23456789CFGHJMPQRVWX]{4}-[23456789CFGHJMPQRVWX]{4}$/iu;
