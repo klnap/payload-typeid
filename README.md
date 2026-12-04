@@ -131,7 +131,7 @@ Startup validates schema and installs missing compatible guards transactionally 
 
 ## Compatibility and performance
 
-ESM-only, zero runtime dependencies; Node.js `>=22.14.0`, Payload `^3.1.1`, TypeScript `>=5.0`. PostgreSQL guards require PostgreSQL; other adapters are not integration-tested and do not receive them. See the [performance guide](./docs/performance.md). Secondary adds index/storage cost; Primary is not guaranteed faster.
+ESM-only, zero runtime dependencies; Node.js `>=22.14.0`, Payload `^3.1.1`, TypeScript `>=5.0`. PostgreSQL guards require PostgreSQL; other adapters are not integration-tested and do not receive them. See the [performance guide](https://github.com/klnap/payload-typeid/blob/main/PERFORMANCE.md). Secondary adds index/storage cost; Primary is not guaranteed faster.
 
 ## Documentation and license
 
