@@ -10,8 +10,7 @@
         "tests/fixtures/typeid-invalid.yml",
         "tests/fixtures/typeid-valid.json"
       ],
-      "project": ["src/**/*.ts", "scripts/**/*.mjs", "tests/**/*.ts", "tests/fixtures/**/*"],
-      "ignoreDependencies": ["npm"]
+      "project": ["src/**/*.ts", "scripts/**/*.mjs", "tests/**/*.ts", "tests/fixtures/**/*"]
     },
     "example/payload": {
       "entry": ["src/**/*.{ts,tsx}", "scripts/**/*.ts"],

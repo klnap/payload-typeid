@@ -96,13 +96,16 @@ jobs:
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24
+          node-version: 24.22.3
           package-manager-cache: false
 
-      - name: Use the pinned npm CLI
+      - name: Record Node and external npm toolchain versions
         run: |
-          echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
-          test "$(./node_modules/.bin/npm --version)" = "12.2.3"
+          node --version
+          npm --version
+          NPM_CLI="$(readlink -f "$(command -v npm)")"
+          NPM_ROOT="$(dirname "$(dirname "$NPM_CLI")")"
+          NPM_ROOT="$NPM_ROOT" node -e 'const path = require("node:path"); const root = process.env.NPM_ROOT; const npm = require(path.join(root, "package.json")); const tar = require(path.join(root, "node_modules/tar/package.json")); console.log("External npm " + npm.version + "; bundled tar " + tar.version);'
 
       - name: Check release identity before packing
         env:
@@ -119,11 +122,7 @@ jobs:
 
       - run: bun run check
 
-      - name: Validate the release-scoped security exception
-        env:
-          SECURITY_EXCEPTION_RELEASE: 0.3.16
-          SECURITY_AUDIT_OUTPUT: ${{ runner.temp }}/payload-typeid-security-audit.json
-        run: bun run audit:security
+      - run: bun audit --audit-level=high
 
       - uses: changesets/action/pack@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         id: pack
@@ -177,7 +176,9 @@ jobs:
           const tarballSha512 = createHash("sha512").update(bytes).digest("hex");
           appendFileSync(process.env.GITHUB_OUTPUT, `tarball-sha512=${tarballSha512}\n`);
           const files = execFileSync("tar", ["-tzf", tarball], { encoding: "utf8" }).trim().split("\n");
-          const allowed = new Set(["package/package.json", "package/README.md", "package/CHANGELOG.md", "package/LICENSE", "package/PERFORMANCE.md", "package/migrations/backfill-secondary.mjs", "package/dist/index.js", "package/dist/index.js.map", "package/dist/index.d.ts"]);
+          const modules = ["index", "typeid", "collections", "postgres/shared", "postgres/primary", "postgres/secondary"];
+          const distFiles = modules.flatMap((module) => ["js", "js.map", "d.ts"].map((extension) => `package/dist/${module}.${extension}`));
+          const allowed = new Set(["package/package.json", "package/README.md", "package/PERFORMANCE.md", "package/CHANGELOG.md", "package/LICENSE", "package/migrations/backfill-secondary.mjs", ...distFiles]);
           if (files.length !== allowed.size || new Set(files).size !== files.length || files.some((file) => !allowed.has(file))) {
             throw new Error(`Tarball file set does not match the package allowlist: ${files.join(", ")}`);
           }
@@ -185,12 +186,21 @@ jobs:
           if (pkg.name !== release.name || pkg.version !== release.version) throw new Error("Tarball identity does not match the Changesets release plan.");
           if (pkg.repository?.url !== `git+${process.env.EXPECTED_REPOSITORY}`) throw new Error("Tarball repository does not match the source repository.");
           if (pkg.private === true || pkg.publishConfig?.access !== "public" || pkg.publishConfig?.registry !== "https://registry.npmjs.org/") throw new Error("Tarball publishing metadata is unsafe.");
-          for (const file of ["package/dist/index.js", "package/dist/index.js.map", "package/dist/index.d.ts"]) {
+          for (const file of distFiles) {
             if (!files.includes(file)) throw new Error(`Missing tarball file: ${file}`);
+          }
+          for (const file of distFiles.filter((name) => name.endsWith(".js"))) {
+            const source = execFileSync("tar", ["-xOf", tarball, file], { encoding: "utf8" });
+            for (const [, specifier] of source.matchAll(/(?:from|import)\s*\(?\s*["'](\.[^"']+)["']/g)) {
+              const target = `${file.slice(0, file.lastIndexOf("/"))}/${specifier.replace(/^\.\//, "")}`;
+              if (!files.includes(target)) throw new Error(`${file} imports ${specifier}, which is missing from the tarball.`);
+            }
           }
           const consumer = path.join(process.env.RUNNER_TEMP, "release-consumer");
           execFileSync("mkdir", ["-p", consumer]);
-          execFileSync("npm", ["install", "--prefix", consumer, "--ignore-scripts", "--no-audit", "--no-fund", tarball], { stdio: "inherit" });
+          // Only this job's own tarball is extracted by npm; the peer comes from the verified Bun install.
+          execFileSync("npm", ["install", "--prefix", consumer, "--ignore-scripts", "--no-audit", "--no-fund", "--legacy-peer-deps", tarball], { stdio: "inherit" });
+          execFileSync("ln", ["-s", path.resolve("node_modules/payload"), path.join(consumer, "node_modules", "payload")]);
           const name = JSON.stringify(pkg.name);
           const fs = await import("node:fs/promises");
           await fs.writeFile(path.join(consumer, "consumer.mts"), `import { generateTypeId } from ${name};\nimport type { TypeID } from ${name};\nconst user: TypeID<"user"> = generateTypeId("user");\n// @ts-expect-error Distinct prefixes are not interchangeable.\nconst wrong: TypeID<"user"> = generateTypeId("product");\nvoid user;\nvoid wrong;\n`);
@@ -273,13 +283,16 @@ jobs:
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24
+          node-version: 24.22.3
           package-manager-cache: false
 
-      - name: Use the pinned npm CLI
+      - name: Record Node and external npm toolchain versions
         run: |
-          echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
-          test "$(./node_modules/.bin/npm --version)" = "12.2.3"
+          node --version
+          npm --version
+          NPM_CLI="$(readlink -f "$(command -v npm)")"
+          NPM_ROOT="$(dirname "$(dirname "$NPM_CLI")")"
+          NPM_ROOT="$NPM_ROOT" node -e 'const path = require("node:path"); const root = process.env.NPM_ROOT; const npm = require(path.join(root, "package.json")); const tar = require(path.join(root, "node_modules/tar/package.json")); console.log("External npm " + npm.version + "; bundled tar " + tar.version);'
 
       - uses: changesets/action/publish@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         id: publish
@@ -316,13 +329,16 @@ jobs:
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24
+          node-version: 24.22.3
           package-manager-cache: false
 
-      - name: Use the pinned npm CLI
+      - name: Record Node and external npm toolchain versions
         run: |
-          echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
-          test "$(./node_modules/.bin/npm --version)" = "12.2.3"
+          node --version
+          npm --version
+          NPM_CLI="$(readlink -f "$(command -v npm)")"
+          NPM_ROOT="$(dirname "$(dirname "$NPM_CLI")")"
+          NPM_ROOT="$NPM_ROOT" node -e 'const path = require("node:path"); const root = process.env.NPM_ROOT; const npm = require(path.join(root, "package.json")); const tar = require(path.join(root, "node_modules/tar/package.json")); console.log("External npm " + npm.version + "; bundled tar " + tar.version);'
 
       # Publication can be accepted before npm serves the packument and provenance. The wait never republishes.
       - run: node scripts/await-registry.mjs

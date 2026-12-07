@@ -888,7 +888,7 @@ test("secondary strategy adopts existing serial documents without changing nativ
       const waiting = await blocker.query<{ count: string }>(
         `SELECT count(*)::text AS count FROM pg_stat_activity
           WHERE datname = current_database() AND wait_event_type = 'Lock'
-            AND wait_event = 'advisory' AND query LIKE '%pg_advisory_lock(hashtextextended%'`,
+            AND wait_event = 'advisory' AND query LIKE '%pg_advisory_xact_lock(hashtextextended%'`,
       );
       waitingInitializers = Number(waiting.rows[0]?.count ?? 0);
       if (waitingInitializers === 2) break;
