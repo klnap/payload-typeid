@@ -2,18 +2,24 @@
 
 Report vulnerabilities through [GitHub's private vulnerability reporting](https://github.com/klnap/payload-typeid/security/advisories/new). Do not disclose an unpatched vulnerability through a public issue or discussion.
 
-## Temporary 0.3.12 dependency-risk disposition
+## Dependency policy
 
-For the 0.3.12 release only, the maintainer has accepted a temporary, narrowly scoped risk for the exact 21 high-severity findings in [`security/exceptions/0.3.12.json`](security/exceptions/0.3.12.json). The exception expires at **2026-12-16T21:38:07.900Z** (no more than 14 days after approval). It is not a claim that the affected dependencies are safe, and it does not suppress other findings. The live gate compares the full audit, severity, affected ranges, lockfile, installed versions, and dependency paths with the retained baseline; any change or expiry fails closed. The authorization record documents the maintainer's release instruction; merge remains subject to the repository's normal branch-protection workflow. Remove the exception as soon as compatible upstream remediation is available.
+The published package has no runtime dependencies. `payload` is a peer dependency. CI runs `bun audit --audit-level=high` on the frozen lockfile and fails on any high or critical advisory. It also runs dependency review and CodeQL. There is no active security exception: the repository holds no mechanism that can waive a finding.
 
-The 19 `tar` advisories are `GHSA-25mm-r35j-6hgm`, `GHSA-3wwj-8j6r-q339`, `GHSA-4pf9-5fpx-xmr6`, `GHSA-6wwr-g865-f46r`, `GHSA-72fp-85cc-g945`, `GHSA-7c32-79xj-j3jp`, `GHSA-98v3-7xjr-fg83`, `GHSA-9hmx-4f52-v64x`, `GHSA-ffhw-4r4q-5cwv`, `GHSA-gvrf-jx37-rjv5`, `GHSA-hqgx-p3r3-2cfg`, `GHSA-jmj2-9c5q-vw73`, `GHSA-mhqm-9wj8-w7r4`, `GHSA-mpg7-vg3p-wc3m`, `GHSA-ph3c-p786-j4rp`, `GHSA-qv2w-fc3h-pm27`, `GHSA-rgjp-p5j7-w36x`, `GHSA-wpwg-r92p-fjjh`, and `GHSA-xm6h-2993-3ch9`. They apply to `npm@12.2.3` release/development tooling, whose bundled `tar@7.5.22` and lock-resolved `tar@7.5.23` fall in the reported affected ranges. The patched `tar@8` line is outside npm's declared `tar@^7.5.22` range; no override is applied. CI restricts packing to reviewed source and an exact file allowlist, verifies the archive SHA-512 before publication, and checks registry integrity and provenance afterward. These controls limit exposure to crafted archive input but do not eliminate supply-chain risk.
+The records in [`security/`](security/) and [`artifacts/`](artifacts/) are the retired temporary exceptions for 0.3.12 through 0.3.16. They remain only as audit history. They authorize nothing, and a new exception requires a new, explicit maintainer decision.
 
-The other two accepted advisories are [GHSA-c8p4-j97h-3vg8](https://github.com/advisories/GHSA-c8p4-j97h-3vg8) and [GHSA-834v-8h66-3h79](https://github.com/advisories/GHSA-834v-8h66-3h79) in `happy-dom@20.14.6`, reachable through `@payloadcms/richtext-lexical@3.94.2 > @lexical/headless@0.50.0 > happy-dom@20.14.6`. The library itself has no runtime dependencies and does not invoke Happy DOM. Payload's HTML conversion accepts a caller-provided DOM implementation; applications that use the affected Happy DOM path must not parse attacker-controlled HTML with external resource loading enabled or evaluate untrusted scripts/modules. The SSRF issue requires reachable external resource loading; the code-execution issue requires script evaluation plus attacker-controlled content. Keep those capabilities disabled for untrusted input and prefer a maintained, explicitly configured parser. This remains a real transitive consumer risk, not a package-runtime guarantee.
+## Example workspace
 
-The five moderate findings in the retained audit are not excepted. This disposition is bound to package `@klnap/payload-typeid`, source version `0.3.11`, and proposed patch release `0.3.12`; it cannot authorize a different version or dependency graph.
+`example/payload` is a development playground and is not published. `dompurify` is overridden to 3.5.1 for the audit. `monaco-editor@0.58.0`, reached through Payload's admin UI, embeds its own copy of DOMPurify 3.4.17, which the override does not patch. Monaco does not set `SAFE_FOR_TEMPLATES`, the option the advisories concern. The playground is not meant for production use.
 
-## Temporary 0.3.13 dependency-risk disposition
+## Release toolchain
 
-For release **0.3.13 only**, the maintainer separately authorized a temporary risk exception for the same exact 21 high-severity findings, versions, and dependency paths recorded in [`security/exceptions/0.3.13.json`](security/exceptions/0.3.13.json). The live gate compares the complete audit output, lockfile, installed versions, dependency paths, and this release's Changeset. Any additional, removed, or changed finding fails closed. The five moderate findings are not excepted.
+CI and release workflows use the npm that ships with the pinned Node.js version (24.22.3, npm 11.19.1) and log the Node.js, npm and bundled `tar` versions. Every current npm release, including 11.21.3 and 12.2.3, bundles `tar@7.5.22`, which falls in the range of several published `node-tar` advisories. No patched npm exists, and the repository neither patches nor replaces it.
 
-This exception expires at **2026-12-16T21:38:07.900Z**, the original 0.3.12 exception's expiry; it does not extend that date. It is not a claim that the affected dependencies are safe. The exception applies only to source `0.3.12` and patch release `0.3.13`, requires the protected release workflow, and must be removed immediately when compatible upstream remediation is available.
+These controls limit the exposure:
+
+- npm extracts only archives that this repository produced: the tarball built in the same job and, for the post-publication check, the package published from it. Both are zero-dependency packages.
+- Consumer installs use `--legacy-peer-deps` so npm does not fetch and extract remote peer packages, and `--ignore-scripts` so lifecycle scripts do not run.
+- The publish job is separate from verification jobs and holds the OIDC identity. Packing reviewed source, the exact file allowlist, SHA-512 checks before publication, and registry integrity, signature and provenance checks afterward all remain.
+
+The remaining risk is a crafted archive that reaches npm through the registry. Reassess when npm ships `tar` 8 or newer.

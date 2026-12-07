@@ -53,7 +53,6 @@
     "format:write": "biome format --write .",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "bun test",
-    "audit:security": "bun scripts/security-exception.ts",
     "test:postgres": "PAYLOAD_DB_PUSH=true PAYLOAD_FORCE_DRIZZLE_PUSH=true bun scripts/with-ephemeral-postgres.mjs scripts/ephemeral-postgres.config.mjs -- bun test --timeout 30000 --max-concurrency 1 ./tests/postgres.integration.ts ./tests/postgres.schema.integration.ts ./tests/postgres.secondary.integration.ts ./tests/postgres.concurrent.integration.ts",
     "verify:package": "publint --strict && attw --profile esm-only --pack .",
     "check": "bun run format && bun run lint && bun run typecheck && bun run build && bun test && bun run verify:package",
@@ -77,7 +76,6 @@
     "@payloadcms/db-postgres": "3.94.2",
     "@types/bun": "1.4.5",
     "@types/pg": "8.20.0",
-    "npm": "12.2.3",
     "payload": "3.94.2",
     "pg": "8.20.0",
     "publint": "0.3.25",
@@ -88,6 +86,7 @@
     "example/payload"
   ],
   "overrides": {
+    "dompurify": "3.5.1",
     "happy-dom": "21.0.4"
   }
 }
