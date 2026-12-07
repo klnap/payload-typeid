@@ -108,10 +108,19 @@ jobs:
           import { execFileSync } from "node:child_process";
           const tarball = process.argv[2];
           const files = execFileSync("tar", ["-tzf", tarball], { encoding: "utf8" }).trim().split("\n");
-          const allowed = new Set(["package/package.json", "package/README.md", "package/PERFORMANCE.md", "package/CHANGELOG.md", "package/LICENSE", "package/dist/index.js", "package/dist/index.js.map", "package/dist/index.d.ts", "package/migrations/backfill-secondary.mjs"]);
+          const modules = ["index", "typeid", "collections", "postgres/shared", "postgres/primary", "postgres/secondary"];
+          const distFiles = modules.flatMap((module) => ["js", "js.map", "d.ts"].map((extension) => `package/dist/${module}.${extension}`));
+          const allowed = new Set(["package/package.json", "package/README.md", "package/PERFORMANCE.md", "package/CHANGELOG.md", "package/LICENSE", "package/migrations/backfill-secondary.mjs", ...distFiles]);
           if (files.some((file) => !allowed.has(file))) throw new Error(`Unexpected tarball file: ${files.find((file) => !allowed.has(file))}`);
-          for (const file of ["package/dist/index.js", "package/dist/index.js.map", "package/dist/index.d.ts"]) {
+          for (const file of distFiles) {
             if (!files.includes(file)) throw new Error(`Missing tarball file: ${file}`);
+          }
+          for (const file of distFiles.filter((name) => name.endsWith(".js"))) {
+            const source = execFileSync("tar", ["-xOf", tarball, file], { encoding: "utf8" });
+            for (const [, specifier] of source.matchAll(/(?:from|import)\s*\(?\s*["'](\.[^"']+)["']/g)) {
+              const target = `${file.slice(0, file.lastIndexOf("/"))}/${specifier.replace(/^\.\//, "")}`;
+              if (!files.includes(target)) throw new Error(`${file} imports ${specifier}, which is missing from the tarball.`);
+            }
           }
           if (!files.includes("package/migrations/backfill-secondary.mjs")) throw new Error("Missing secondary adoption backfill script.");
           const manifest = JSON.parse(execFileSync("tar", ["-xOf", tarball, "package/package.json"], { encoding: "utf8" }));

@@ -107,7 +107,16 @@ const noGuardConfig = typeId({ collections: { articles: false } })({
 
 async function validateGuardSchema(client: Client, schemaName?: string) {
   await guardConfig.onInit?.({
-    db: { name: "postgres", idType: "uuid", pool: client, schemaName },
+    // A single connection stands in for the adapter's pool: the one checkout is the connection itself.
+    db: {
+      name: "postgres",
+      idType: "uuid",
+      pool: {
+        query: client.query.bind(client),
+        connect: async () => ({ query: client.query.bind(client), release: () => undefined }),
+      },
+      schemaName,
+    },
     logger: { warn: () => undefined },
   } as unknown as Payload);
 }

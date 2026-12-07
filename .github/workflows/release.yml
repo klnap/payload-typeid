@@ -177,7 +177,9 @@ jobs:
           const tarballSha512 = createHash("sha512").update(bytes).digest("hex");
           appendFileSync(process.env.GITHUB_OUTPUT, `tarball-sha512=${tarballSha512}\n`);
           const files = execFileSync("tar", ["-tzf", tarball], { encoding: "utf8" }).trim().split("\n");
-          const allowed = new Set(["package/package.json", "package/README.md", "package/CHANGELOG.md", "package/LICENSE", "package/PERFORMANCE.md", "package/migrations/backfill-secondary.mjs", "package/dist/index.js", "package/dist/index.js.map", "package/dist/index.d.ts"]);
+          const modules = ["index", "typeid", "collections", "postgres/shared", "postgres/primary", "postgres/secondary"];
+          const distFiles = modules.flatMap((module) => ["js", "js.map", "d.ts"].map((extension) => `package/dist/${module}.${extension}`));
+          const allowed = new Set(["package/package.json", "package/README.md", "package/PERFORMANCE.md", "package/CHANGELOG.md", "package/LICENSE", "package/migrations/backfill-secondary.mjs", ...distFiles]);
           if (files.length !== allowed.size || new Set(files).size !== files.length || files.some((file) => !allowed.has(file))) {
             throw new Error(`Tarball file set does not match the package allowlist: ${files.join(", ")}`);
           }
@@ -185,8 +187,15 @@ jobs:
           if (pkg.name !== release.name || pkg.version !== release.version) throw new Error("Tarball identity does not match the Changesets release plan.");
           if (pkg.repository?.url !== `git+${process.env.EXPECTED_REPOSITORY}`) throw new Error("Tarball repository does not match the source repository.");
           if (pkg.private === true || pkg.publishConfig?.access !== "public" || pkg.publishConfig?.registry !== "https://registry.npmjs.org/") throw new Error("Tarball publishing metadata is unsafe.");
-          for (const file of ["package/dist/index.js", "package/dist/index.js.map", "package/dist/index.d.ts"]) {
+          for (const file of distFiles) {
             if (!files.includes(file)) throw new Error(`Missing tarball file: ${file}`);
+          }
+          for (const file of distFiles.filter((name) => name.endsWith(".js"))) {
+            const source = execFileSync("tar", ["-xOf", tarball, file], { encoding: "utf8" });
+            for (const [, specifier] of source.matchAll(/(?:from|import)\s*\(?\s*["'](\.[^"']+)["']/g)) {
+              const target = `${file.slice(0, file.lastIndexOf("/"))}/${specifier.replace(/^\.\//, "")}`;
+              if (!files.includes(target)) throw new Error(`${file} imports ${specifier}, which is missing from the tarball.`);
+            }
           }
           const consumer = path.join(process.env.RUNNER_TEMP, "release-consumer");
           execFileSync("mkdir", ["-p", consumer]);
