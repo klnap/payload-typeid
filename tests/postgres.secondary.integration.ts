@@ -1000,3 +1000,40 @@ test("secondary strategy preserves existing UUID primary keys and relations", as
   await secondaryPayload.db.destroy?.();
   secondaryPayload = undefined;
 });
+
+test("backfill rejects an empty collection prefix before any query or write", async () => {
+  const schema = `typeid_backfill_config_${Date.now().toString(36)}`;
+  const q = quoteIdentifier(schema);
+  await cleanupPool.query(`CREATE SCHEMA ${q}`);
+  try {
+    for (const table of ["authors", "notes"]) {
+      await cleanupPool.query(
+        `CREATE TABLE ${q}.${table} (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), type_id text)`,
+      );
+      await cleanupPool.query(`INSERT INTO ${q}.${table} DEFAULT VALUES`);
+    }
+    const snapshot = async () =>
+      (
+        await cleanupPool.query(
+          `SELECT 'authors' AS t, xmin::text, type_id FROM ${q}.authors
+           UNION ALL SELECT 'notes', xmin::text, type_id FROM ${q}.notes ORDER BY 1`,
+        )
+      ).rows;
+    const before = await snapshot();
+
+    // The valid collection comes first: a late failure would already have committed its writes.
+    const result = await runSecondaryBackfill({
+      schema,
+      batchSize: 10,
+      collections: [
+        { slug: "authors", table: "authors", prefix: "author" },
+        { slug: "notes", table: "notes", prefix: "" },
+      ],
+    });
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toMatch(/non-empty prefix/);
+    expect(await snapshot()).toEqual(before);
+  } finally {
+    await cleanupPool.query(`DROP SCHEMA ${q} CASCADE`);
+  }
+});
