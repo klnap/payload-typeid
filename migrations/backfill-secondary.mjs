@@ -45,6 +45,13 @@ function validateConfig(config) {
         "Each collection needs a slug, simple table name, prefix, and optional versionsTable.",
       );
     }
+    // The TypeID codec allows an empty prefix, but a managed collection never does: the plugin and
+    // the final validation reject prefixless identities, so they must not be written at all.
+    if (collection.prefix === "") {
+      throw new TypeError(
+        `Collection "${collection.slug}" needs a non-empty prefix; managed TypeID collections cannot be prefixless.`,
+      );
+    }
     if (
       slugs.has(collection.slug) ||
       tables.has(collection.table) ||
