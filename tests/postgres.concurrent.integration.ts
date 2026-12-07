@@ -53,13 +53,15 @@ function createGate() {
   return gate;
 }
 
-function instrumentedPool(name: string, peer: string, gate: ReturnType<typeof createGate>) {
+function instrumentedPool(name: string, peer?: string, gate?: ReturnType<typeof createGate>) {
   const pool = new Pool({ connectionString: databaseURL, application_name: name, max: 3 });
   pools.push(pool);
   const guarded =
     (query: Query): Query =>
     (text, values) =>
-      isDdlBatch(text) ? gate(name, peer, () => query(text, values)) : query(text, values);
+      gate && peer && isDdlBatch(text)
+        ? gate(name, peer, () => query(text, values))
+        : query(text, values);
   // A facade, not a patched Pool: pg's Pool.query calls its own connect() with a callback.
   return {
     query: guarded(pool.query.bind(pool) as Query),
@@ -67,13 +69,15 @@ function instrumentedPool(name: string, peer: string, gate: ReturnType<typeof cr
       const client = await pool.connect();
       return {
         query: guarded(client.query.bind(client) as Query),
-        release: () => client.release(),
+        release: (destroy?: boolean) => client.release(destroy),
       };
     },
   };
 }
 
-async function initialize(strategy: "primary" | "secondary") {
+type Strategy = "primary" | "secondary";
+
+async function prepareSchema(strategy: Strategy) {
   const schema = `typeid_race_${strategy}_${randomBytes(4).toString("hex")}`;
   schemas.push(schema);
   await admin.query(`CREATE SCHEMA "${schema}"`);
@@ -85,8 +89,14 @@ async function initialize(strategy: "primary" | "secondary") {
       `CREATE TABLE "${schema}"."notes" (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), type_id text NOT NULL UNIQUE, body text)`,
     );
   }
+  return schema;
+}
 
-  const gate = createGate();
+async function startup(
+  strategy: Strategy,
+  schema: string,
+  pool: ReturnType<typeof instrumentedPool>,
+) {
   const config = {
     collections:
       strategy === "primary"
@@ -99,48 +109,110 @@ async function initialize(strategy: "primary" | "secondary") {
   const { onInit } = (await typeId({ strategy })(config)) as {
     onInit: (payload: Payload) => Promise<void>;
   };
-  const instance = (name: string, peer: string) =>
-    onInit({
-      db: {
-        name: "postgres",
-        idType: "uuid",
-        schemaName: schema,
-        pool: instrumentedPool(name, peer, gate),
-      },
-      logger: { warn() {} },
-    } as unknown as Payload);
+  return onInit({
+    db: { name: "postgres", idType: "uuid", schemaName: schema, pool },
+    logger: { warn() {} },
+  } as unknown as Payload);
+}
 
+async function initializeConcurrently(strategy: Strategy) {
+  const schema = await prepareSchema(strategy);
+  const gate = createGate();
   const results = await Promise.allSettled([
-    instance("typeid-a", "typeid-b"),
-    instance("typeid-b", "typeid-a"),
+    startup(strategy, schema, instrumentedPool("typeid-a", "typeid-b", gate)),
+    startup(strategy, schema, instrumentedPool("typeid-b", "typeid-a", gate)),
   ]);
   return { schema, results };
 }
 
-const objectCount = async (schema: string, relation: "pg_trigger" | "pg_constraint") =>
-  Number(
-    (
-      await admin.query(
-        relation === "pg_trigger"
-          ? `SELECT count(*) FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND NOT t.tgisinternal`
-          : `SELECT count(*) FROM pg_constraint k JOIN pg_namespace n ON n.oid = k.connamespace WHERE n.nspname = $1 AND k.contype = 'c'`,
-        [schema],
-      )
-    ).rows[0].count,
-  );
+const outcomes = (results: PromiseSettledResult<unknown>[]) =>
+  results.map((result) => (result.status === "fulfilled" ? "fulfilled" : String(result.reason)));
 
-for (const [strategy, triggers, checks] of [
-  ["primary", 2, 2],
-  ["secondary", 1, 1],
-] as const) {
+const count = async (sql: string, values: unknown[]) =>
+  Number((await admin.query(sql, values)).rows[0].count);
+
+const guardObjects = async (schema: string) => ({
+  triggers: await count(
+    `SELECT count(*) FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
+       JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND NOT t.tgisinternal`,
+    [schema],
+  ),
+  checks: await count(
+    `SELECT count(*) FROM pg_constraint k JOIN pg_namespace n ON n.oid = k.connamespace
+      WHERE n.nspname = $1 AND k.contype = 'c'`,
+    [schema],
+  ),
+  functions: await count(
+    `SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+      WHERE n.nspname = $1 AND p.proname LIKE 'payload_typeid_%'`,
+    [schema],
+  ),
+});
+
+// Identity of every guard object: unchanged oids prove a restart validated rather than replaced.
+const guardOids = async (schema: string) =>
+  (
+    await admin.query(
+      `SELECT 'f:' || p.proname || ':' || p.oid AS id FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = $1 AND p.proname LIKE 'payload_typeid_%'
+       UNION ALL SELECT 'c:' || k.conname || ':' || k.oid FROM pg_constraint k JOIN pg_namespace n ON n.oid = k.connamespace
+        WHERE n.nspname = $1 AND k.contype = 'c'
+       UNION ALL SELECT 't:' || t.tgname || ':' || t.oid FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
+        JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND NOT t.tgisinternal
+       ORDER BY 1`,
+      [schema],
+    )
+  ).rows.map((row) => row.id as string);
+
+const expected = {
+  primary: { triggers: 2, checks: 2, functions: 3 },
+  secondary: { triggers: 1, checks: 1, functions: 1 },
+} as const;
+
+for (const strategy of ["primary", "secondary"] as const) {
   test(`${strategy} guards tolerate two instances initializing the same empty schema`, async () => {
-    const { schema, results } = await initialize(strategy);
-    expect(
-      results.map((result) =>
-        result.status === "fulfilled" ? "fulfilled" : String(result.reason),
-      ),
-    ).toEqual(["fulfilled", "fulfilled"]);
-    expect(await objectCount(schema, "pg_trigger")).toBe(triggers);
-    expect(await objectCount(schema, "pg_constraint")).toBe(checks);
+    const { schema, results } = await initializeConcurrently(strategy);
+    expect(outcomes(results)).toEqual(["fulfilled", "fulfilled"]);
+    expect(await guardObjects(schema)).toEqual(expected[strategy]);
+
+    // A later independent startup validates the committed guards and replaces none of them.
+    const before = await guardOids(schema);
+    await startup(strategy, schema, instrumentedPool("typeid-restart"));
+    expect(await guardOids(schema)).toEqual(before);
+  }, 60_000);
+
+  test(`${strategy} failed installation rolls back, keeps rows, and leaves no lock behind`, async () => {
+    const schema = await prepareSchema(strategy);
+    const table = strategy === "primary" ? "authors" : "notes";
+    // The last planned statement fails: earlier functions, constraints and triggers must roll back.
+    await admin.query(
+      `INSERT INTO "${schema}"."${table}" (${strategy === "primary" ? "id" : "type_id"}) VALUES ('legacy-1')`,
+    );
+    const rowsBefore = (await admin.query(`SELECT * FROM "${schema}"."${table}"`)).rows;
+
+    const pool = instrumentedPool("typeid-failing");
+    await expect(startup(strategy, schema, pool)).rejects.toThrow(/check constraint|violat/i);
+    expect(await guardObjects(schema)).toEqual({ triggers: 0, checks: 0, functions: 0 });
+    expect((await admin.query(`SELECT * FROM "${schema}"."${table}"`)).rows).toEqual(rowsBefore);
+
+    const held = await count(
+      `SELECT count(*) FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid
+        WHERE l.locktype = 'advisory' AND a.application_name = 'typeid-failing'`,
+      [],
+    );
+    expect(held).toBe(0);
+    const states = (
+      await admin.query(
+        "SELECT state FROM pg_stat_activity WHERE application_name = 'typeid-failing'",
+      )
+    ).rows.map((row) => row.state);
+    expect(states.every((state) => state === "idle")).toBe(true);
+
+    // The failed installer's connection is reusable, and an independent installer proceeds
+    // immediately once the data is repaired.
+    await admin.query(`DELETE FROM "${schema}"."${table}"`);
+    await startup(strategy, schema, instrumentedPool("typeid-recovery"));
+    await startup(strategy, schema, pool);
+    expect(await guardObjects(schema)).toEqual(expected[strategy]);
   }, 60_000);
 }

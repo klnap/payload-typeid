@@ -25,7 +25,6 @@ const inventoryRaw = read("artifacts/dependency-advisories-0.3.15.json");
 const lockRaw = read("bun.lock");
 const packageManifest = JSON.parse(read("package.json"));
 const changesetText = readOptional(exception.changeset.path);
-const changelogText = read("CHANGELOG.md");
 const versionedChangelog = "# Changelog\n\n## 0.3.15\n";
 // Before Changesets consumes the patch Changeset the candidate is 0.3.14; afterwards it is 0.3.15.
 const preReleaseState = changesetText !== undefined;

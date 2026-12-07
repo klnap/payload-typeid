@@ -11,7 +11,7 @@ export type PostgresQueryable = {
 };
 
 export type PostgresPool = PostgresQueryable & {
-  connect?: () => Promise<PostgresQueryable & { release(): void }>;
+  connect?: () => Promise<PostgresQueryable & { release(destroy?: boolean): void }>;
 };
 
 export const identifierPattern = /^[a-z_][a-z0-9_]*$/;
@@ -68,8 +68,11 @@ export async function catalogRow(pool: PostgresQueryable, sql: string, values: u
 }
 
 /**
- * Runs `work` on a checked-out connection holding a session-level advisory lock, so concurrent
- * instances plan their DDL from the catalog one at a time. Advisory locks need no privileges.
+ * Runs `work` in one transaction on a checked-out connection that holds a transaction-scoped
+ * advisory lock. Concurrent instances therefore read the catalog and run DDL one at a time, and a
+ * waiting instance sees the committed result of the previous one. The lock ends with the
+ * transaction, so it never depends on a stable backend session (transaction-mode poolers).
+ * Advisory locks need no privileges. A connection whose transaction state is unknown is destroyed.
  */
 export async function withInstallationLock<T>(
   pool: PostgresPool,
@@ -82,19 +85,23 @@ export async function withInstallationLock<T>(
       "payload-typeid: PostgreSQL adapter pool must support checked-out connections.",
     );
   }
-  let locked = false;
+  let destroy = false;
   try {
-    await connection.query("SELECT pg_advisory_lock(hashtextextended($1, 0))", [lockKey]);
-    locked = true;
-    return await work(connection);
-  } finally {
+    await connection.query("BEGIN ISOLATION LEVEL READ COMMITTED");
+    await connection.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [lockKey]);
+    const result = await work(connection);
+    await connection.query("COMMIT");
+    return result;
+  } catch (error) {
     try {
-      if (locked) {
-        await connection.query("SELECT pg_advisory_unlock(hashtextextended($1, 0))", [lockKey]);
-      }
-    } finally {
-      connection.release();
+      await connection.query("ROLLBACK");
+    } catch {
+      // The original error is the useful one; the connection is simply not reusable.
+      destroy = true;
     }
+    throw error;
+  } finally {
+    connection.release(destroy);
   }
 }
 

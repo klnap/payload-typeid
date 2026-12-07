@@ -140,15 +140,16 @@ jobs:
         run: |
           set -euo pipefail
           LATEST="$(node -p 'require("./package.json").devDependencies.payload')"
+          PG_VERSION="$(node -p 'require("./package.json").devDependencies.pg')"
           for PAYLOAD_VERSION in 3.1.1 3.68.4 3.71.0 "$LATEST"; do
             VERSION_KEY="${PAYLOAD_VERSION//./_}"
             FIXTURE="$COMPAT_ROOT/$PAYLOAD_VERSION"
             mkdir -p "$FIXTURE/tests"
-            cp tests/postgres.integration.ts "$FIXTURE/tests/postgres.integration.ts"
+            cp tests/postgres.integration.ts tests/postgres.concurrent.integration.ts "$FIXTURE/tests/"
             printf '{"name":"payload-typeid-compat","private":true,"type":"module"}\n' > "$FIXTURE/package.json"
             (
               cd "$FIXTURE"
-              bun add "$TARBALL" "payload@$PAYLOAD_VERSION" "@payloadcms/db-postgres@$PAYLOAD_VERSION"
+              bun add "$TARBALL" "payload@$PAYLOAD_VERSION" "@payloadcms/db-postgres@$PAYLOAD_VERSION" "pg@$PG_VERSION"
             )
             cat > "$FIXTURE/consumer.mts" <<'TYPES'
           import { postgresAdapter } from "@payloadcms/db-postgres";
@@ -190,6 +191,13 @@ jobs:
                 PAYLOAD_DB_PUSH=true \
                 PAYLOAD_FORCE_DRIZZLE_PUSH=true \
                 bun test --timeout 30000 ./tests/postgres.integration.ts
+              # Concurrent startup and failure-path regressions run against the exact tarball. The
+              # count check fails the job if a test is skipped or silently not collected.
+              PAYLOAD_TYPEID_TEST_DATABASE_URL="postgres://postgres@127.0.0.1:5432/$DATABASE" \
+                bun test --timeout 60000 ./tests/postgres.concurrent.integration.ts 2>&1 | tee concurrent.log
+              grep -Eq '^ 4 pass$' concurrent.log
+              grep -Eq '^ 0 fail$' concurrent.log
+              ! grep -Eq 'skip|todo' concurrent.log
             )
           done
 

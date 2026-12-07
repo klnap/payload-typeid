@@ -199,7 +199,9 @@ On each Payload start, the plugin installs missing guards for every managed tabl
 
 Startup behavior:
 
-- Guard installation runs in `onInit` through the adapter's `pool`. The whole script is one query, so a failure installs nothing. Other adapters log a warning and keep application-level rules only.
+- Guard installation runs in `onInit` through the adapter's `pool`. It checks out one connection and runs `BEGIN`, a transaction-scoped `pg_advisory_xact_lock`, the catalog reads, and the DDL as one transaction. A failure rolls back, so it installs nothing and leaves no lock. Other adapters log a warning and keep application-level rules only.
+- Concurrent starts are safe. Instances starting against the same schema install one at a time, and a waiting instance validates the guards that the first one committed. Primary and Secondary each use their own lock key. Advisory locks need no special privileges.
+- The pool must support `connect()`, as Payload's PostgreSQL adapter pool does. The lock ends with its transaction, so installation does not depend on one backend session across statements. A connection whose rollback fails is destroyed instead of being returned to the pool.
 - Startup validates the schema. Secondary requires text-compatible types, `NOT NULL`, and a valid single-column unique index. Missing required columns or indexes fail closed.
 - Startup validates existing guard objects against expected `pg_proc`, `pg_get_constraintdef` (with `convalidated`), and `pg_get_triggerdef` definitions, including trigger activation, event, function OID, and arguments. Mismatches fail with a manual repair instruction. Startup never drops or replaces an incompatible object.
 - Existing rows must match the `CHECK`. Otherwise startup fails before any guard is installed.
@@ -306,6 +308,7 @@ Not confirmed: CI coverage (no CI job runs `payload migrate`), other Payload ver
 
 Other verified coverage:
 
+- The concurrency suite runs in CI against the packed package on every tested Payload version. It starts two independent instances on one empty schema, for Primary and for Secondary. It also checks that a restart replaces no object, that a failed installation rolls back, and that no lock or open transaction is left behind. It does not use a transaction-mode pooler. Transaction-pooling compatibility was exercised once, outside CI, against PgBouncer 1.26.1 in transaction mode on PostgreSQL 16, and not against any hosted service. Only the native PostgreSQL results are covered by CI.
 - Schema push is exercised by the primary PostgreSQL suite on Payload 3.1.1, 3.68.4, 3.71.0, and 3.94.2. That suite also checks primary, relationship, array and block parent, version, and internal-table column types, and foreign-key type alignment.
 - The Secondary adoption suite runs on PostgreSQL 16 with Payload 3.94.2 only. It exercises serial and UUID IDs, preserved relations, the packaged backfill with interruption and resume, version metadata backfill, unique-index failure rollback, native lookup, update, duplicate, and version restore, and startup schema validation.
 - The playground's automatic preparation is only for its disposable schema. Use this staged procedure for real applications.
