@@ -6,7 +6,7 @@ workflow for contributors and package maintainers.
 ## Authorization and task scope
 
 For a finished implementation task, agents are authorized to implement, test, commit, push, create or
-update pull requests, approve eligible workflow runs, merge verified pull requests, and complete the
+update pull requests, trigger held workflow runs, merge verified pull requests, and complete the
 resulting npm release. Do not stop at an intermediate stage unless the task is unfinished or blocked.
 
 Follow explicit task limits first. A request such as “no commit,” “no push,” “no merge,” or “no
@@ -24,8 +24,8 @@ separate authorization.
 4. Run the repository's relevant checks, review the complete diff, and use focused tests for new
    release logic. Commit focused Conventional Commits; push the task branch and create or update its
    pull request against `main`.
-5. Wait for every required check. Approve eligible workflow runs using the documented maintainer
-   procedure. Never bypass branch protections, required reviews, or failed checks.
+5. Wait for every required check. Trigger held workflow runs using the maintainer-authenticated
+   procedure below. Never bypass branch protections, required reviews, or failed checks.
 6. Squash-merge only a verified pull request. GitHub deletes merged remote branches automatically.
    Delete a local task branch only after integration and only when it has no uncommitted work.
 
@@ -47,7 +47,8 @@ After a feature pull request merges, continue through the Changesets Release PR:
 
 1. Wait for the release workflow to create or update the PR.
 2. Inspect its package versions, changelog, and Changesets plan. Wait for required CI checks.
-3. Approve held workflow runs with authorized maintainer access, then squash-merge the verified PR.
+3. If CI is held, trigger it with the maintainer-authenticated procedure below. Merge only when
+   every required check passes on the unchanged head commit, then squash-merge the verified PR.
 4. Wait for the release workflow's `outcome` job. Continue through publication and independent
    verification; do not treat green CI or a merged Release PR as proof of publication.
 5. Confirm the npm version, expected `latest` dist-tag, provenance, `vX.Y.Z` tag, GitHub Release, and
@@ -74,11 +75,22 @@ existing tag or publish a duplicate version. See [README.md](README.md#retry-aft
 
 ## Workflow approvals and platform limits
 
-GitHub may hold `pull_request` workflow runs created or updated by `GITHUB_TOKEN`. This run approval
-is separate from PR review. Use `gh run list` and `gh run view` to identify the run, then open the
-Changesets PR with `gh pr view PR --web` and use GitHub's **Approve and run workflows** control.
-Watch the run with `gh run watch RUN_ID`. The GitHub CLI has no same-repository run-approval command;
-the documented REST approval endpoint is for fork pull requests. Do not use it for this workflow.
+GitHub holds `pull_request` workflow runs for a PR that `GITHUB_TOKEN` created or updated, such as the
+Changesets Release PR (conclusion `action_required`). Agents trigger fresh checks with the
+authenticated maintainer `gh` identity; no browser step is needed:
+
+1. Confirm `gh auth status` shows the maintainer account, and record the PR head SHA.
+2. Close and reopen the PR (`gh api -X PATCH repos/OWNER/REPO/pulls/N -f state=closed`, then
+   `-f state=open`). The reopen event is attributed to the maintainer, so the runs start normally.
+   Never push to or edit the release branch for this; its contents must stay exactly as generated.
+3. Watch the new runs with `gh run list --branch BRANCH` and `gh run view RUN_ID`. Check that the
+   head SHA is unchanged and every required check passed; the earlier held runs do not count.
+4. Merge with the REST API pinning the verified head: `gh api -X PUT .../pulls/N/merge -f merge_method=squash -f sha=HEAD_SHA`.
+
+`gh pr edit` can fail on a deprecated Projects (classic) GraphQL field; use the REST `PATCH` instead.
+Do not use the fork-only REST run-approval endpoint, and never bypass a required check or branch
+protection. If GitHub still demands human approval after this procedure, stop and report the platform
+blocker.
 
 The repository's Actions settings allow workflow-created PRs and require SHA-pinned actions. npm
 Trusted Publishing is limited to the `main` deployment branch. The private template's branch-ruleset
