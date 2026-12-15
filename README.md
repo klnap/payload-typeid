@@ -7,6 +7,8 @@ article_01m8d47saaepfr8kaw7mqdxs1h
 author_01m8d47sabf8ca5x5s9smzr0qz
 ```
 
+**Maintenance status:** Feature development is complete. The API may change before 1.0. Pin an exact version and review changes before upgrading.
+
 ## Install
 
 ```sh
