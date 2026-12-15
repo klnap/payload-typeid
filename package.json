@@ -1,6 +1,6 @@
 {
   "name": "@klnap/payload-typeid",
-  "version": "0.3.18",
+  "version": "0.3.19",
   "description": "PostgreSQL-backed TypeID identifiers for Payload CMS as primary keys or secondary IDs that preserve existing relationships.",
   "type": "module",
   "private": false,
