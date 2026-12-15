@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.19
+
+### Patch Changes
+
+- aa1aa06: Describe PostgreSQL integrity and primary and secondary identifiers in package discovery and clarify maintenance status.
+
 ## 0.3.18
 
 ### Patch Changes
