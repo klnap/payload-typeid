@@ -1,7 +1,7 @@
 {
   "name": "@klnap/payload-typeid",
   "version": "0.3.18",
-  "description": "TypeID identifiers for Payload CMS, as primary IDs or secondary semantic identity.",
+  "description": "PostgreSQL-backed TypeID identifiers for Payload CMS as primary keys or secondary IDs that preserve existing relationships.",
   "type": "module",
   "private": false,
   "sideEffects": false,
@@ -37,10 +37,15 @@
     "url": "https://github.com/klnap/payload-typeid/issues"
   },
   "keywords": [
-    "typescript",
     "payload",
+    "payloadcms",
+    "payload-plugin",
+    "typescript",
     "typeid",
-    "uuidv7"
+    "uuidv7",
+    "postgresql",
+    "primary-key",
+    "data-integrity"
   ],
   "publishConfig": {
     "access": "public",
